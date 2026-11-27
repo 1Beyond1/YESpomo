@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="28" fill="#FAF9F5"/>
+  <rect x="3" y="3" width="122" height="122" rx="25" stroke="#1F1E1D" stroke-opacity="0.09" stroke-width="2"/>
+  <!-- Delicate 4-point terracotta sparkle (YES family motif) -->
+  <path
+    d="M64 13C65.2 19.2 68.1 22.1 74.3 23.3C68.1 24.5 65.2 27.4 64 33.6C62.8 27.4 59.9 24.5 53.7 23.3C59.9 22.1 62.8 19.2 64 13Z"
+    fill="#D97757"
+  />
+  <!-- Hourglass top and bottom caps -->
+  <line x1="39" y1="40" x2="89" y2="40" stroke="#1F1E1D" stroke-width="3.4" stroke-linecap="round"/>
+  <line x1="39" y1="98" x2="89" y2="98" stroke="#1F1E1D" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- Upper bulb soft paper fill -->
+  <path
+    d="M45 40H83V46C83 56.5 73.5 63.8 66.4 67.6C65 68.4 63 68.4 61.6 67.6C54.5 63.8 45 56.5 45 46V40Z"
+    fill="#F0EEE6"
+    stroke="#1F1E1D"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <!-- Lower bulb crisp white fill -->
+  <path
+    d="M45 98H83V92C83 81.5 73.5 74.2 66.4 70.4C65 69.6 63 69.6 61.6 70.4C54.5 74.2 45 81.5 45 92V98Z"
+    fill="#FFFFFF"
+    stroke="#1F1E1D"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <!-- Upper remaining terracotta sand -->
+  <path
+    d="M52 53H76C73.8 59 68.5 63.4 64 65.8C59.5 63.4 54.2 59 52 53Z"
+    fill="#D97757"
+    fill-opacity="0.88"
+  />
+  <!-- Lower gathered terracotta sand mound -->
+  <path
+    d="M49.5 94.5C52.5 87.2 58.2 82.8 64 81.5C69.8 82.8 75.5 87.2 78.5 94.5H49.5Z"
+    fill="#D97757"
+  />
+  <!-- Subtle falling sand grain -->
+  <circle cx="64" cy="75.5" r="2.1" fill="#D97757"/>
+</svg>

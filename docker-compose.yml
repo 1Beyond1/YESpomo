@@ -1,0 +1,39 @@
+services:
+  yespomo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: yespomo-app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3002
+      JWT_SECRET: ${JWT_SECRET:-replace-me-with-32-char-random-secret}
+      INVITE_CODE: ${INVITE_CODE:-}
+      DB_PATH: /app/data/yespomo.db
+      WEB_DIST_DIR: /app/web-dist
+    volumes:
+      - yespomo_data:/app/data
+    expose:
+      - "3002"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: yespomo-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      YESPOMO_DOMAIN: ${YESPOMO_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - yespomo_caddy_data:/data
+      - yespomo_caddy_config:/config
+    depends_on:
+      - yespomo
+
+volumes:
+  yespomo_data:
+  yespomo_caddy_data:
+  yespomo_caddy_config:

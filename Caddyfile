@@ -1,0 +1,12 @@
+# 将环境变量 YESPOMO_DOMAIN 设为你的域名（如 pomo.yourdomain.com）即可自动签发 HTTPS 证书
+# 若暂未绑定域名，默认监听 :80 直接通过服务器 IP 访问
+# 如与 YESword 共用同一个 Caddy 网关，可将本配置段落合并到主 Caddyfile 中
+{$YESPOMO_DOMAIN::80} {
+  encode zstd gzip
+
+  # Vite 打包产物带内容哈希，永久强缓存
+  @assets path /assets/*
+  header @assets Cache-Control "public, max-age=31536000, immutable"
+
+  reverse_proxy yespomo:3002
+}

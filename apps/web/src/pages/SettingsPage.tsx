@@ -1,0 +1,498 @@
+import React, { useEffect, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Bell,
+  Volume2,
+  Sun,
+  Moon,
+  Monitor,
+  Save,
+  GraduationCap,
+  Clock,
+  Sparkles,
+} from 'lucide-react';
+import {
+  AVATAR_COLOR_PALETTE,
+  DEFAULT_USER_SETTINGS,
+  type ChimeSound,
+  type ThemePreference,
+} from '@yespomo/shared';
+import { api } from '../lib/api';
+import { playChime } from '../lib/soundEngine';
+import { setThemePreference } from '../lib/theme';
+import { requestNotificationPermission } from '../lib/timerEngine';
+import { useAuthStore } from '../store/useAuthStore';
+import { toast } from '../store/useToastStore';
+
+const CHIME_OPTIONS: { id: ChimeSound; label: string; desc: string }[] = [
+  { id: 'bowl', label: '温润颂钵', desc: '沉静悠长泛音' },
+  { id: 'wood', label: '轻木竹磬', desc: '清脆禅意双响' },
+  { id: 'piano', label: '柔和钢琴', desc: '温暖轻柔琶音' },
+  { id: 'mute', label: '静音模式', desc: '仅视觉提示' },
+];
+
+export const SettingsPage: React.FC = () => {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const setUser = useAuthStore((s) => s.setUser);
+  const settings = user?.settings ?? DEFAULT_USER_SETTINGS;
+
+  // Profile & Exam Goal state
+  const [displayName, setDisplayName] = useState(user?.displayName ?? '');
+  const [bio, setBio] = useState(user?.bio ?? '');
+  const [avatarColor, setAvatarColor] = useState(user?.avatarColor ?? '#D97757');
+  const [examName, setExamName] = useState(user?.examName ?? '2027 考研初试');
+  const [examDate, setExamDate] = useState(user?.examDate ?? '2026-12-19');
+  const [targetSchool, setTargetSchool] = useState(user?.targetSchool ?? '');
+  const [dailyGoalMinutes, setDailyGoalMinutes] = useState(user?.dailyGoalMinutes ?? 360);
+
+  // Timer & Audio settings
+  const [focusMinutes, setFocusMinutes] = useState(settings.focusMinutes);
+  const [shortBreakMinutes, setShortBreakMinutes] = useState(settings.shortBreakMinutes);
+  const [longBreakMinutes, setLongBreakMinutes] = useState(settings.longBreakMinutes);
+  const [longBreakInterval, setLongBreakInterval] = useState(settings.longBreakInterval);
+  const [examMinutes, setExamMinutes] = useState(settings.examMinutes);
+  const [autoStartBreak, setAutoStartBreak] = useState(settings.autoStartBreak);
+  const [autoStartFocus, setAutoStartFocus] = useState(settings.autoStartFocus);
+  const [chimeSound, setChimeSound] = useState<ChimeSound>(settings.chimeSound);
+  const [chimeVolume, setChimeVolume] = useState(settings.chimeVolume);
+  const [enableNotifications, setEnableNotifications] = useState(settings.enableNotifications);
+  const [keepScreenAwake, setKeepScreenAwake] = useState(settings.keepScreenAwake);
+  const [showQuoteOnFocus, setShowQuoteOnFocus] = useState(settings.showQuoteOnFocus);
+  const [theme, setTheme] = useState<ThemePreference>(settings.theme);
+  const [notifPerm, setNotifPerm] = useState<string>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+
+  useEffect(() => {
+    if (!user) return;
+    setDisplayName(user.displayName);
+    setBio(user.bio);
+    setAvatarColor(user.avatarColor);
+    setExamName(user.examName);
+    setExamDate(user.examDate);
+    setTargetSchool(user.targetSchool);
+    setDailyGoalMinutes(user.dailyGoalMinutes);
+    setFocusMinutes(user.settings.focusMinutes);
+    setShortBreakMinutes(user.settings.shortBreakMinutes);
+    setLongBreakMinutes(user.settings.longBreakMinutes);
+    setLongBreakInterval(user.settings.longBreakInterval);
+    setExamMinutes(user.settings.examMinutes);
+    setAutoStartBreak(user.settings.autoStartBreak);
+    setAutoStartFocus(user.settings.autoStartFocus);
+    setChimeSound(user.settings.chimeSound);
+    setChimeVolume(user.settings.chimeVolume);
+    setEnableNotifications(user.settings.enableNotifications);
+    setKeepScreenAwake(user.settings.keepScreenAwake);
+    setShowQuoteOnFocus(user.settings.showQuoteOnFocus);
+    setTheme(user.settings.theme);
+  }, [user]);
+
+  const saveMutation = useMutation({
+    mutationFn: () =>
+      api.updateMe({
+        displayName: displayName.trim() || user?.displayName,
+        bio: bio.trim(),
+        avatarColor,
+        examName: examName.trim() || '考研初试',
+        examDate,
+        targetSchool: targetSchool.trim(),
+        dailyGoalMinutes,
+        settings: {
+          theme,
+          focusMinutes,
+          shortBreakMinutes,
+          longBreakMinutes,
+          longBreakInterval,
+          examMinutes,
+          autoStartBreak,
+          autoStartFocus,
+          chimeSound,
+          chimeVolume,
+          enableNotifications,
+          keepScreenAwake,
+          showQuoteOnFocus,
+        },
+      }),
+    onSuccess: (res) => {
+      setUser(res.user);
+      setThemePreference(res.user.settings.theme);
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      queryClient.invalidateQueries({ queryKey: ['companion'] });
+      toast.success('偏好设置已云端保存');
+    },
+    onError: () => {
+      toast.error('保存失败，请检查输入项');
+    },
+  });
+
+  const handleRequestNotif = async () => {
+    const res = await requestNotificationPermission();
+    setNotifPerm(res);
+    if (res === 'granted') {
+      toast.success('已开启浏览器桌面通知');
+    } else if (res === 'denied') {
+      toast.warning('浏览器已拒绝通知权限，可在地址栏左侧图标处重新开启');
+    } else {
+      toast.info('当前浏览器暂不支持桌面通知');
+    }
+  };
+
+  const handleSelectTheme = (next: ThemePreference) => {
+    setTheme(next);
+    setThemePreference(next);
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="font-serif-editorial text-2xl sm:text-[28px] font-medium tracking-[-0.02em]">
+            考研目标与偏好设置
+          </h1>
+          <p className="text-sm text-[var(--ink-secondary)] mt-1">
+            所有配置都会云端同步到你的电脑、iPad 与手机
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => saveMutation.mutate()}
+          disabled={saveMutation.isPending}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium transition-colors disabled:opacity-55 shrink-0"
+        >
+          <Save className="w-4 h-4" />
+          {saveMutation.isPending ? '保存中…' : '保存设置'}
+        </button>
+      </div>
+
+      {/* Section 1: Exam Goal & Countdown */}
+      <section className="paper-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-serif-editorial text-lg font-medium flex items-center gap-2">
+            <GraduationCap className="w-4 h-4 text-[var(--accent)]" />
+            考研倒计时与每日目标
+          </h2>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setExamName('2027 考研初试');
+                setExamDate('2026-12-19');
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] text-[11px] text-[var(--ink-secondary)]"
+            >
+              27 考研
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExamName('2028 考研初试');
+                setExamDate('2027-12-18');
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] text-[11px] text-[var(--ink-secondary)]"
+            >
+              28 考研
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">考试名称</label>
+            <input
+              type="text"
+              value={examName}
+              onChange={(e) => setExamName(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent)] focus:outline-none text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">初试日期</label>
+            <input
+              type="date"
+              value={examDate}
+              onChange={(e) => setExamDate(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent)] focus:outline-none text-sm font-mono-num"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">目标院校 / 专业</label>
+          <input
+            type="text"
+            value={targetSchool}
+            onChange={(e) => setTargetSchool(e.target.value)}
+            placeholder="写下向往的学校与专业，作为每天的锚点"
+            className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent)] focus:outline-none text-sm"
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between text-xs mb-2">
+            <span className="text-[var(--ink-secondary)]">每日专注时长目标</span>
+            <span className="font-mono-num text-[var(--accent)] font-medium">
+              {(dailyGoalMinutes / 60).toFixed(1)} 小时（{dailyGoalMinutes} 分钟）
+            </span>
+          </div>
+          <input
+            type="range"
+            min={60}
+            max={720}
+            step={30}
+            value={dailyGoalMinutes}
+            onChange={(e) => setDailyGoalMinutes(Number(e.target.value))}
+            className="w-full editorial-range"
+          />
+        </div>
+      </section>
+
+      {/* Section 2: Timer Cadence */}
+      <section className="paper-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <h2 className="font-serif-editorial text-lg font-medium flex items-center gap-2">
+          <Clock className="w-4 h-4 text-[var(--accent)]" />
+          番茄钟与模考默认时长
+        </h2>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">专注（分钟）</label>
+            <input
+              type="number"
+              min={1}
+              max={240}
+              value={focusMinutes}
+              onChange={(e) => setFocusMinutes(Math.max(1, Number(e.target.value) || 25))}
+              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-num text-sm focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">短休（分钟）</label>
+            <input
+              type="number"
+              min={1}
+              max={60}
+              value={shortBreakMinutes}
+              onChange={(e) => setShortBreakMinutes(Math.max(1, Number(e.target.value) || 5))}
+              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-num text-sm focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">长休（分钟）</label>
+            <input
+              type="number"
+              min={5}
+              max={90}
+              value={longBreakMinutes}
+              onChange={(e) => setLongBreakMinutes(Math.max(5, Number(e.target.value) || 15))}
+              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-num text-sm focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">长休间隔（轮）</label>
+            <input
+              type="number"
+              min={2}
+              max={8}
+              value={longBreakInterval}
+              onChange={(e) => setLongBreakInterval(Math.max(2, Number(e.target.value) || 4))}
+              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-num text-sm focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">模考默认（分钟）</label>
+            <input
+              type="number"
+              min={15}
+              max={300}
+              value={examMinutes}
+              onChange={(e) => setExamMinutes(Math.max(15, Number(e.target.value) || 180))}
+              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-num text-sm focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="pt-2 space-y-2.5 text-sm">
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <span className="text-[var(--ink-secondary)]">休息结束后自动开始下一轮专注</span>
+            <input
+              type="checkbox"
+              checked={autoStartFocus}
+              onChange={(e) => setAutoStartFocus(e.target.checked)}
+              className="w-4 h-4 accent-[var(--accent)]"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <span className="text-[var(--ink-secondary)]">专注期间保持屏幕常亮（书桌时钟 Wake Lock）</span>
+            <input
+              type="checkbox"
+              checked={keepScreenAwake}
+              onChange={(e) => setKeepScreenAwake(e.target.checked)}
+              className="w-4 h-4 accent-[var(--accent)]"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <span className="text-[var(--ink-secondary)]">在专注页顶部展示鼓励寄语 / 每日语录</span>
+            <input
+              type="checkbox"
+              checked={showQuoteOnFocus}
+              onChange={(e) => setShowQuoteOnFocus(e.target.checked)}
+              className="w-4 h-4 accent-[var(--accent)]"
+            />
+          </label>
+        </div>
+      </section>
+
+      {/* Section 3: Audio & Notifications */}
+      <section className="paper-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <h2 className="font-serif-editorial text-lg font-medium flex items-center gap-2">
+          <Volume2 className="w-4 h-4 text-[var(--accent)]" />
+          提示音与桌面提醒
+        </h2>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {CHIME_OPTIONS.map((opt) => {
+            const active = chimeSound === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setChimeSound(opt.id);
+                  playChime(opt.id, chimeVolume);
+                }}
+                className={`p-3 rounded-xl border text-left transition-colors ${
+                  active
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <div className="text-xs font-medium text-[var(--ink-primary)]">{opt.label}</div>
+                <div className="text-[11px] text-[var(--ink-muted)] mt-0.5">{opt.desc}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between text-xs mb-2">
+            <span className="text-[var(--ink-secondary)]">提示音音量</span>
+            <span className="font-mono-num text-[var(--ink-primary)]">
+              {Math.round(chimeVolume * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={chimeVolume}
+            onChange={(e) => setChimeVolume(Number(e.target.value))}
+            className="w-full editorial-range"
+          />
+        </div>
+
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+          <label className="flex items-center gap-2.5 text-sm text-[var(--ink-secondary)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={enableNotifications}
+              onChange={(e) => setEnableNotifications(e.target.checked)}
+              className="w-4 h-4 accent-[var(--accent)]"
+            />
+            专注结束时弹出桌面通知
+          </label>
+          <button
+            type="button"
+            onClick={() => void handleRequestNotif()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] text-xs font-medium"
+          >
+            <Bell className="w-3.5 h-3.5 text-[var(--accent)]" />
+            {notifPerm === 'granted' ? '已授权通知' : '授权浏览器通知'}
+          </button>
+        </div>
+      </section>
+
+      {/* Section 4: Appearance & Profile */}
+      <section className="paper-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <h2 className="font-serif-editorial text-lg font-medium flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+          外观与个人资料
+        </h2>
+
+        <div>
+          <div className="text-xs text-[var(--ink-secondary)] mb-2">主题氛围</div>
+          <div className="grid grid-cols-3 gap-2.5">
+            {(
+              [
+                { id: 'light', label: '温润羊皮纸', icon: Sun },
+                { id: 'dark', label: '深焙暖炭', icon: Moon },
+                { id: 'system', label: '跟随系统', icon: Monitor },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = theme === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectTheme(item.id)}
+                  className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">显示昵称</label>
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent)] focus:outline-none text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">头像底色</label>
+            <div className="flex items-center gap-2.5 pt-1.5">
+              {AVATAR_COLOR_PALETTE.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => setAvatarColor(hex)}
+                  className={`w-7 h-7 rounded-full transition-transform ${
+                    avatarColor === hex
+                      ? 'scale-115 ring-2 ring-offset-2 ring-[var(--ink-primary)] ring-offset-[var(--bg-surface)]'
+                      : 'opacity-80 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: hex }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--ink-secondary)] mb-1.5">个性签名 / 备考座右铭</label>
+          <input
+            type="text"
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            placeholder="例如：慢慢来，稳稳走，一战成硕"
+            className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent)] focus:outline-none text-sm"
+          />
+        </div>
+      </section>
+    </div>
+  );
+};

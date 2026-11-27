@@ -1,0 +1,24 @@
+{
+  "name": "yespomo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c yellow,cyan \"npm run dev -w @yespomo/api\" \"npm run dev -w @yespomo/web\"",
+    "dev:api": "npm run dev -w @yespomo/api",
+    "dev:web": "npm run dev -w @yespomo/web",
+    "build": "npm run build -w @yespomo/shared && npm run build -w @yespomo/api && npm run build -w @yespomo/web",
+    "typecheck": "npm run typecheck -w @yespomo/shared && npm run typecheck -w @yespomo/api && npm run typecheck -w @yespomo/web",
+    "test": "npm run test -w @yespomo/api",
+    "start": "node --no-warnings apps/api/dist/index.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
