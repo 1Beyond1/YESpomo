@@ -18,6 +18,7 @@ import {
   GraduationCap,
   Circle,
   Keyboard,
+  Palette,
 } from 'lucide-react';
 import {
   DEFAULT_USER_SETTINGS,
@@ -29,7 +30,8 @@ import {
   type TimerPhase,
 } from '@yespomo/shared';
 import { AmbientSoundPopover } from '../components/AmbientSoundPopover';
-import { FocusRing } from '../components/FocusRing';
+import { CustomizeDrawer } from '../components/CustomizeDrawer';
+import { FocusClockDisplay } from '../components/FocusClockDisplay';
 import { api } from '../lib/api';
 import { ambientSound } from '../lib/soundEngine';
 import { useAuthStore } from '../store/useAuthStore';
@@ -85,6 +87,7 @@ export const FocusPage: React.FC = () => {
 
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
 
   const { data: subjectsData } = useQuery({
     queryKey: ['subjects'],
@@ -371,6 +374,15 @@ export const FocusPage: React.FC = () => {
           <AmbientSoundPopover align="right" />
           <button
             type="button"
+            onClick={() => setCustomizeOpen(true)}
+            title="DIY 壁纸与组件外观定制"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+          >
+            <Palette className="w-3.5 h-3.5 text-[var(--accent)]" />
+            <span className="hidden sm:inline">外观定制</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setFullscreen(true)}
             title="进入极简书桌时钟（适合 iPad / 桌面常驻）"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
@@ -451,9 +463,11 @@ export const FocusPage: React.FC = () => {
           )}
         </div>
 
-        {/* Center Editorial Focus Ring */}
+        {/* Center Customizable Clock Display */}
         <div className="py-7 sm:py-9 flex flex-col items-center">
-          <FocusRing
+          <FocusClockDisplay
+            clockStyle={settings.clockStyle}
+            clockFont={settings.clockFont}
             displaySeconds={displaySeconds}
             progress={progress}
             isBreak={isBreak}
@@ -472,7 +486,7 @@ export const FocusPage: React.FC = () => {
           />
 
           {/* Quick Duration Presets (shown cleanly when idle) */}
-          {status === 'idle' && mode === 'pomodoro' && phase === 'focus' && (
+          {settings.showPresetsOnFocus && status === 'idle' && mode === 'pomodoro' && phase === 'focus' && (
             <div className="mt-5 flex items-center justify-center gap-2 flex-wrap">
               {POMODORO_PRESETS.map((preset) => {
                 const isSelected =
@@ -677,6 +691,7 @@ export const FocusPage: React.FC = () => {
       </section>
 
       {/* Linked Today Tasks Panel */}
+      {settings.showTasksOnFocus && (
       <section className="paper-card rounded-2xl p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div>
@@ -786,6 +801,9 @@ export const FocusPage: React.FC = () => {
           </ul>
         )}
       </section>
+      )}
+
+      <CustomizeDrawer open={customizeOpen} onClose={() => setCustomizeOpen(false)} />
     </div>
   );
 };

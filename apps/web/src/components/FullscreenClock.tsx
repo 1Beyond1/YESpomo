@@ -13,8 +13,9 @@ import {
   Sun,
 } from 'lucide-react';
 import { computeDaysLeft, DEFAULT_USER_SETTINGS } from '@yespomo/shared';
-import { FocusRing } from './FocusRing';
+import { FocusClockDisplay } from './FocusClockDisplay';
 import { AmbientSoundPopover } from './AmbientSoundPopover';
+import { WallpaperBackdrop } from './WallpaperBackdrop';
 import { api } from '../lib/api';
 import { useTheme } from '../lib/theme';
 import { useAuthStore } from '../store/useAuthStore';
@@ -198,8 +199,10 @@ export const FullscreenClock: React.FC = () => {
           aria-label="沉浸全屏桌面时钟"
           className="fixed inset-0 z-[70] bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex flex-col justify-between px-5 sm:px-9 py-5 sm:py-7 overflow-hidden select-none"
         >
+          <WallpaperBackdrop zIndexClass="z-0" />
+
           {/* Minimal Top Bar */}
-          <header className="flex items-center justify-between gap-3 max-w-6xl w-full mx-auto">
+          <header className="relative z-10 flex items-center justify-between gap-3 max-w-6xl w-full mx-auto">
             {/* Current Subject / Task */}
             <div className="flex items-center gap-2.5 min-w-0">
               <span
@@ -269,9 +272,11 @@ export const FullscreenClock: React.FC = () => {
             </div>
           </header>
 
-          {/* Center Giant Editorial Ring */}
-          <main className="flex-1 flex flex-col items-center justify-center py-4">
-            <FocusRing
+          {/* Center Giant Editorial Clock */}
+          <main className="relative z-10 flex-1 flex flex-col items-center justify-center py-4">
+            <FocusClockDisplay
+              clockStyle={settings.clockStyle}
+              clockFont={settings.clockFont}
               displaySeconds={displaySeconds}
               progress={progress}
               isBreak={isBreak}
@@ -285,7 +290,7 @@ export const FullscreenClock: React.FC = () => {
           </main>
 
           {/* Bottom Minimal Control Strip */}
-          <footer className="max-w-2xl w-full mx-auto flex flex-col items-center gap-4 pb-safe">
+          <footer className="relative z-10 max-w-2xl w-full mx-auto flex flex-col items-center gap-4 pb-safe">
             <div className="flex items-center justify-center gap-3 flex-wrap">
               {/* Reset Button */}
               {status !== 'idle' && (

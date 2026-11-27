@@ -97,7 +97,7 @@ describe('YESpomo API Integration Tests', () => {
       assert.equal(health.status, 200);
       assert.deepEqual(health.data, {
         ok: true,
-        version: '0.2.0',
+        version: '0.3.0',
         inviteRequired: false,
       });
 
@@ -1000,7 +1000,7 @@ describe('YESpomo API Integration Tests', () => {
         userA.token
       );
       assert.equal(backupRes.status, 200);
-      assert.equal(backupRes.data.appVersion, '0.2.0');
+      assert.equal(backupRes.data.appVersion, '0.3.0');
       assert.equal(backupRes.data.subjects.length, 4);
       assert.equal(backupRes.data.todos.length, 1);
       assert.equal(backupRes.data.sessions.length, 1);
@@ -1072,6 +1072,102 @@ describe('YESpomo API Integration Tests', () => {
       assert.equal(compB.data.todayReceivedCheers, 1);
       assert.equal(compB.data.recentCheers.length, 1);
       assert.equal(compB.data.recentCheers[0]!.isIncoming, true);
+    } finally {
+      ctx.close();
+    }
+  });
+
+  it('supports cloud DIY wallpaper upload, immutable serving, replacement cleanup, deletion, and component customization persistence', async () => {
+    const ctx = createTestApp();
+    try {
+      const { token } = await registerUser(ctx.app, {
+        username: 'diy_user',
+        email: 'diy@yespomo.app',
+      });
+
+      // Tiny valid 1x1 PNG data URL
+      const pngDataUrl =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+      // Upload first custom wallpaper
+      const upload1 = await jsonReq<{ url: string; user: UserProfile }>(
+        ctx.app,
+        'POST',
+        '/api/wallpapers',
+        { dataUrl: pngDataUrl },
+        token
+      );
+      assert.equal(upload1.status, 201);
+      assert.match(upload1.data.url, /^\/api\/wallpapers\/wp_[a-f0-9]+\.png$/);
+      assert.equal(upload1.data.user.settings.backgroundType, 'custom');
+      assert.equal(upload1.data.user.settings.backgroundUrl, upload1.data.url);
+
+      // Public GET serves uploaded bytes with immutable cache header
+      const imgRes = await ctx.app.request(upload1.data.url);
+      assert.equal(imgRes.status, 200);
+      assert.equal(imgRes.headers.get('content-type'), 'image/png');
+      assert.match(imgRes.headers.get('cache-control') ?? '', /immutable/);
+
+      // Reject invalid / traversal filenames
+      const badName = await ctx.app.request('/api/wallpapers/..%2Fevil.png');
+      assert.equal(badName.status, 400);
+
+      // Uploading a second wallpaper cleans up the first
+      const upload2 = await jsonReq<{ url: string; user: UserProfile }>(
+        ctx.app,
+        'POST',
+        '/api/wallpapers',
+        { dataUrl: pngDataUrl },
+        token
+      );
+      assert.equal(upload2.status, 201);
+      assert.notEqual(upload2.data.url, upload1.data.url);
+      const oldImgRes = await ctx.app.request(upload1.data.url);
+      assert.equal(oldImgRes.status, 404);
+
+      // Persist component customization preferences
+      const patched = await jsonReq<{ user: UserProfile }>(
+        ctx.app,
+        'PATCH',
+        '/api/auth/me',
+        {
+          settings: {
+            accentPreset: 'rose',
+            cardStyle: 'frosted',
+            clockStyle: 'flip',
+            clockFont: 'serif',
+            backgroundBlur: 10,
+            backgroundDim: 24,
+            showTasksOnFocus: false,
+            showPresetsOnFocus: false,
+            showCountdownCard: false,
+          },
+        },
+        token
+      );
+      assert.equal(patched.status, 200);
+      assert.equal(patched.data.user.settings.accentPreset, 'rose');
+      assert.equal(patched.data.user.settings.cardStyle, 'frosted');
+      assert.equal(patched.data.user.settings.clockStyle, 'flip');
+      assert.equal(patched.data.user.settings.clockFont, 'serif');
+      assert.equal(patched.data.user.settings.backgroundBlur, 10);
+      assert.equal(patched.data.user.settings.showTasksOnFocus, false);
+
+      // Delete custom wallpaper resets backgroundType to 'none'
+      const del = await jsonReq<{ ok: boolean; user: UserProfile }>(
+        ctx.app,
+        'DELETE',
+        '/api/wallpapers',
+        undefined,
+        token
+      );
+      assert.equal(del.status, 200);
+      assert.equal(del.data.ok, true);
+      assert.equal(del.data.user.settings.backgroundType, 'none');
+      assert.equal(del.data.user.settings.backgroundUrl, null);
+
+      const deletedImg = await ctx.app.request(upload2.data.url);
+      assert.equal(deletedImg.status, 404);
     } finally {
       ctx.close();
     }

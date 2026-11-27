@@ -13,7 +13,7 @@ Calm focus, steady progress. **YESpomo** is a self-hosted, minimalist editorial 
 
 Author & Maintainer: [1Beyond1](https://github.com/1Beyond1) · [Repository](https://github.com/1Beyond1/YESpomo) · [Changelog](CHANGELOG.md)
 
-**Current Version: v0.2.0** — Designed for desktop, tablet (standing desk clock), and mobile browsers with PWA home-screen support. Ships with a drift-free Web Worker timer engine, Pomodoro / Stopwatch / Full Exam modes with desktop keyboard shortcuts, zero-CDN Web Audio ambient mixer & warm chimes, exam countdown & inline subject/task management, weekly balance insights & interactive 16-week focus heatmap, high-DPI check-in poster exports, a private study companion room with quiet cheers & daily notes, full JSON backup export, and single-command Docker Compose + Caddy deployment.
+**Current Version: v0.3.0** — Designed for desktop, tablet (standing desk clock), and mobile browsers with PWA home-screen support. Ships with a drift-free Web Worker timer engine, Pomodoro / Stopwatch / Full Exam modes with desktop keyboard shortcuts, cloud-synced DIY wallpapers & live component customizer (mechanical ring / editorial cover / retro flip clock, card materials, 6 muted accent palettes, and module toggles), zero-CDN Web Audio ambient mixer & warm chimes, exam countdown & inline subject/task management, weekly balance insights & interactive 16-week focus heatmap, high-DPI check-in poster exports, a private study companion room with quiet cheers & daily notes, full JSON backup export, and single-command Docker Compose + Caddy deployment.
 
 ## Interface Preview
 
@@ -28,6 +28,12 @@ Warm parchment stationery aesthetics paired with a 60-tick mechanical SVG progre
 One-click warm dark charcoal palette designed for long evening study sessions with gentle contrast and restrained terracotta / sage visual cues.
 
 ![Roasted Charcoal Dark Mode](docs/screenshots/focus-dark.png)
+
+### Studio Customizer · Cloud DIY Wallpaper & Retro Flip Clock
+
+Upload custom wallpapers synced across devices or pick from 6 atmospheric presets, and customize the clock component (mechanical ring / editorial cover / retro flip tiles), frosted card surface, and 6 muted accent palettes live.
+
+![Customized Desk with Retro Flip Clock](docs/screenshots/focus-custom.png)
 
 ## Key Features
 

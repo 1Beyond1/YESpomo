@@ -16,6 +16,7 @@ import { createSessionRoutes } from './routes/sessions.js';
 import { createStatsRoutes } from './routes/stats.js';
 import { createSubjectRoutes } from './routes/subjects.js';
 import { createTodoRoutes } from './routes/todos.js';
+import { createWallpaperRoutes } from './routes/wallpapers.js';
 import type { AppBindings } from './types.js';
 
 export interface CreatedApp {
@@ -77,7 +78,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   app.get('/api/health', (c) => {
     return c.json({
       ok: true,
-      version: '0.2.0',
+      version: '0.3.0',
       inviteRequired: Boolean(cfg.inviteCode),
     });
   });
@@ -88,6 +89,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   app.route('/api/sessions', createSessionRoutes(deps));
   app.route('/api/stats', createStatsRoutes(deps));
   app.route('/api/companion', createCompanionRoutes(deps));
+  app.route('/api/wallpapers', createWallpaperRoutes(deps));
 
   app.all('/api/*', (c) => c.json({ error: 'API route not found' }, 404));
 

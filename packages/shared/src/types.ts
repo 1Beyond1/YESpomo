@@ -1,5 +1,15 @@
 export type ThemePreference = 'light' | 'dark' | 'system';
 
+export type CardStyle = 'paper' | 'frosted' | 'minimal';
+
+export type ClockStyle = 'ring' | 'editorial' | 'flip';
+
+export type ClockFont = 'mono' | 'serif' | 'sans';
+
+export type AccentPresetId = 'terracotta' | 'sage' | 'rose' | 'lavender' | 'ocean' | 'amber';
+
+export type BackgroundType = 'none' | 'preset' | 'custom';
+
 export type TimerMode = 'pomodoro' | 'stopwatch' | 'exam';
 
 export type TimerPhase = 'focus' | 'short_break' | 'long_break';
@@ -16,6 +26,15 @@ export type TodoPriority = 1 | 2 | 3;
 
 export interface UserSettings {
   theme: ThemePreference;
+  accentPreset: AccentPresetId;
+  cardStyle: CardStyle;
+  clockStyle: ClockStyle;
+  clockFont: ClockFont;
+  backgroundType: BackgroundType;
+  backgroundPreset: string;
+  backgroundUrl: string | null;
+  backgroundBlur: number; // 0..24 px
+  backgroundDim: number; // 0..70 %
   focusMinutes: number;
   shortBreakMinutes: number;
   longBreakMinutes: number;
@@ -28,6 +47,9 @@ export interface UserSettings {
   enableNotifications: boolean;
   keepScreenAwake: boolean;
   showQuoteOnFocus: boolean;
+  showTasksOnFocus: boolean;
+  showPresetsOnFocus: boolean;
+  showCountdownCard: boolean;
 }
 
 export interface UserProfile {

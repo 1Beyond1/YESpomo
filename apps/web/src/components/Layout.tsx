@@ -16,10 +16,17 @@ import {
   RefreshCw,
   ChevronRight,
 } from 'lucide-react';
-import { computeDaysLeft, formatLocalDate, formatTimerClock } from '@yespomo/shared';
+import {
+  DEFAULT_USER_SETTINGS,
+  computeDaysLeft,
+  formatLocalDate,
+  formatTimerClock,
+} from '@yespomo/shared';
 import { BrandMark } from './BrandMark';
 import { TimerRuntime } from './TimerRuntime';
+import { WallpaperBackdrop } from './WallpaperBackdrop';
 import { api, sessionSyncQueue, usePendingSyncStatus } from '../lib/api';
+import { useAppearanceSync } from '../lib/appearance';
 import { ambientSound } from '../lib/soundEngine';
 import { useAuthStore } from '../store/useAuthStore';
 import { useTimerStore } from '../store/useTimerStore';
@@ -64,6 +71,11 @@ export const Layout: React.FC = () => {
 
   const { isDark, toggleLightDark } = useTheme();
   const syncStatus = usePendingSyncStatus();
+  useAppearanceSync();
+  const userSettings = user?.settings ?? DEFAULT_USER_SETTINGS;
+  const hasWallpaper =
+    userSettings.backgroundType === 'preset' ||
+    (userSettings.backgroundType === 'custom' && Boolean(userSettings.backgroundUrl));
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -141,13 +153,20 @@ export const Layout: React.FC = () => {
   const avatarInitial = (user?.displayName || user?.username || 'Y').slice(0, 1).toUpperCase();
 
   return (
-    <div className="min-h-dvh flex bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+    <div
+      className={`min-h-dvh flex text-[var(--ink-primary)] relative ${
+        hasWallpaper ? 'bg-transparent' : 'bg-[var(--bg-canvas)]'
+      }`}
+    >
+      {/* Synced DIY / Preset Wallpaper Canvas */}
+      <WallpaperBackdrop zIndexClass="z-0" />
+
       {/* Global Timer Runtime + Modals + Fullscreen Desk Clock */}
       <TimerRuntime />
 
       {/* Desktop Left Editorial Rail (Claude-inspired) */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 bg-[var(--bg-sidebar)] border-r border-[var(--border-hairline)] sticky top-0 h-dvh transition-[width] duration-200 ease-out z-30 ${
+        className={`hidden lg:flex flex-col shrink-0 sidebar-shell border-r border-[var(--border-hairline)] sticky top-0 h-dvh transition-[width] duration-200 ease-out z-30 ${
           collapsed ? 'w-[74px]' : 'w-[244px]'
         }`}
       >
@@ -190,7 +209,7 @@ export const Layout: React.FC = () => {
         </div>
 
         {/* Kaoyan Countdown & Today Focus Progress Card */}
-        {!collapsed && (
+        {!collapsed && userSettings.showCountdownCard && (
           <div className="px-3 mb-3">
             <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden">
               <button
@@ -432,7 +451,7 @@ export const Layout: React.FC = () => {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative z-10">
         {/* Mobile Minimal Sticky Top Bar */}
         <header className="lg:hidden sticky top-0 z-30 h-14 px-4 flex items-center justify-between gap-2 bg-[var(--bg-canvas)]/88 backdrop-blur-md border-b border-[var(--border-hairline)]">
           <button

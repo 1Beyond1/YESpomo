@@ -12,14 +12,19 @@ import {
   Sparkles,
   KeyRound,
   Download,
+  Palette,
 } from 'lucide-react';
 import {
+  ACCENT_PRESETS,
   AVATAR_COLOR_PALETTE,
+  CARD_STYLE_OPTIONS,
+  CLOCK_STYLE_OPTIONS,
   DEFAULT_USER_SETTINGS,
   formatLocalDate,
   type ChimeSound,
   type ThemePreference,
 } from '@yespomo/shared';
+import { CustomizeDrawer } from '../components/CustomizeDrawer';
 import { api, ApiError } from '../lib/api';
 import { playChime } from '../lib/soundEngine';
 import { setThemePreference } from '../lib/theme';
@@ -74,6 +79,7 @@ export const SettingsPage: React.FC = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -477,12 +483,43 @@ export const SettingsPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Section 4: Appearance & Profile */}
+      {/* Section 4: Appearance, DIY Background & Profile */}
       <section className="paper-card rounded-2xl p-5 sm:p-6 space-y-5">
-        <h2 className="font-serif-editorial text-lg font-medium flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[var(--accent)]" />
-          外观与个人资料
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-serif-editorial text-lg font-medium flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+            外观、DIY 背景与个人资料
+          </h2>
+          <button
+            type="button"
+            onClick={() => setCustomizeOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white text-xs font-medium transition-colors"
+          >
+            <Palette className="w-3.5 h-3.5" />
+            打开 DIY 背景与组件定制工坊
+          </button>
+        </div>
+
+        {/* Current Customization Summary Pills */}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-secondary)]">
+          <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            背景：
+            {settings.backgroundType === 'custom'
+              ? '我的 DIY 壁纸'
+              : settings.backgroundType === 'preset'
+                ? '精选氛围壁纸'
+                : '纯净纸面'}
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            时钟：{CLOCK_STYLE_OPTIONS.find((o) => o.id === settings.clockStyle)?.label ?? '机械表盘环'}
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            材质：{CARD_STYLE_OPTIONS.find((o) => o.id === settings.cardStyle)?.label ?? '经典纸卡'}
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            主题色：{ACCENT_PRESETS.find((o) => o.id === settings.accentPreset)?.name ?? '陶土橙'}
+          </span>
+        </div>
 
         <div>
           <div className="text-xs text-[var(--ink-secondary)] mb-2">主题氛围</div>
@@ -620,6 +657,8 @@ export const SettingsPage: React.FC = () => {
           </button>
         </section>
       </div>
+
+      <CustomizeDrawer open={customizeOpen} onClose={() => setCustomizeOpen(false)} />
     </div>
   );
 };

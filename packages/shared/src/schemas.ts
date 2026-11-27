@@ -5,6 +5,15 @@ const hexColorRegex = /^#[0-9a-fA-F]{6}$/;
 
 export const userSettingsPatchSchema = z.object({
   theme: z.enum(['light', 'dark', 'system']).optional(),
+  accentPreset: z.enum(['terracotta', 'sage', 'rose', 'lavender', 'ocean', 'amber']).optional(),
+  cardStyle: z.enum(['paper', 'frosted', 'minimal']).optional(),
+  clockStyle: z.enum(['ring', 'editorial', 'flip']).optional(),
+  clockFont: z.enum(['mono', 'serif', 'sans']).optional(),
+  backgroundType: z.enum(['none', 'preset', 'custom']).optional(),
+  backgroundPreset: z.string().trim().min(1).max(40).optional(),
+  backgroundUrl: z.string().trim().max(300).nullable().optional(),
+  backgroundBlur: z.number().min(0).max(24).optional(),
+  backgroundDim: z.number().min(0).max(70).optional(),
   focusMinutes: z.number().int().min(1).max(240).optional(),
   shortBreakMinutes: z.number().int().min(1).max(60).optional(),
   longBreakMinutes: z.number().int().min(5).max(90).optional(),
@@ -17,6 +26,17 @@ export const userSettingsPatchSchema = z.object({
   enableNotifications: z.boolean().optional(),
   keepScreenAwake: z.boolean().optional(),
   showQuoteOnFocus: z.boolean().optional(),
+  showTasksOnFocus: z.boolean().optional(),
+  showPresetsOnFocus: z.boolean().optional(),
+  showCountdownCard: z.boolean().optional(),
+});
+
+export const uploadWallpaperSchema = z.object({
+  dataUrl: z
+    .string()
+    .min(32, '图片数据无效')
+    .max(4_600_000, '图片体积过大，请压缩后再试')
+    .regex(/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/, '仅支持 JPG / PNG / WebP 图片'),
 });
 
 export const registerSchema = z.object({

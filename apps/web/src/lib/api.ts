@@ -301,6 +301,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  uploadWallpaper: (dataUrl: string) =>
+    request<{ url: string; user: UserProfile }>('/api/wallpapers', {
+      method: 'POST',
+      body: JSON.stringify({ dataUrl }),
+    }),
+
+  deleteWallpaper: () =>
+    request<{ ok: boolean; user: UserProfile }>('/api/wallpapers', {
+      method: 'DELETE',
+    }),
 };
 
 // Offline-first focus session sync queue

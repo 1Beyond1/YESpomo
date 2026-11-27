@@ -1236,7 +1236,7 @@ export function exportUserBackupData(
 
   return {
     exportedAt: new Date().toISOString(),
-    appVersion: '0.2.0',
+    appVersion: '0.3.0',
     profile,
     subjects,
     todos,

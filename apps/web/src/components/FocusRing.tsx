@@ -12,6 +12,7 @@ export interface FocusRingProps {
   phaseLabel: string;
   subLabel?: string;
   size?: 'md' | 'lg';
+  fontClassName?: string;
 }
 
 const VIEWBOX_SIZE = 320;
@@ -59,6 +60,7 @@ export const FocusRing: React.FC<FocusRingProps> = ({
   phaseLabel,
   subLabel,
   size = 'md',
+  fontClassName = 'font-mono-num',
 }) => {
   const clampedProgress = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
   const clockText = formatTimerClock(displaySeconds);
@@ -241,9 +243,9 @@ export const FocusRing: React.FC<FocusRingProps> = ({
           <span>{phaseLabel}</span>
         </div>
 
-        {/* Monospace Tabular Clock */}
+        {/* Tabular Clock Readout */}
         <div
-          className={`font-mono-num font-medium tracking-[-0.03em] leading-none text-[var(--ink-primary)] ${clockSizeClass}`}
+          className={`${fontClassName} font-medium tracking-[-0.03em] leading-none text-[var(--ink-primary)] ${clockSizeClass}`}
         >
           {clockText}
         </div>
