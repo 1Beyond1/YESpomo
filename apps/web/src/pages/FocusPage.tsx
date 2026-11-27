@@ -17,6 +17,7 @@ import {
   Clock,
   GraduationCap,
   Circle,
+  Keyboard,
 } from 'lucide-react';
 import {
   DEFAULT_USER_SETTINGS,
@@ -30,6 +31,7 @@ import {
 import { AmbientSoundPopover } from '../components/AmbientSoundPopover';
 import { FocusRing } from '../components/FocusRing';
 import { api } from '../lib/api';
+import { ambientSound } from '../lib/soundEngine';
 import { useAuthStore } from '../store/useAuthStore';
 import { useTimerStore } from '../store/useTimerStore';
 import { toast } from '../store/useToastStore';
@@ -76,10 +78,13 @@ export const FocusPage: React.FC = () => {
     reset,
     finishEarly,
     skipToNextPhase,
+    isFullscreen,
+    pendingCompletion,
     setFullscreen,
   } = useTimerStore();
 
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [showShortcuts, setShowShortcuts] = useState(false);
 
   const { data: subjectsData } = useQuery({
     queryKey: ['subjects'],
@@ -114,6 +119,59 @@ export const FocusPage: React.FC = () => {
       selectSubject(subjects[0].id);
     }
   }, [selectedSubjectId, subjects, selectSubject]);
+
+  // Desktop keyboard shortcuts (Space: start/pause, F: fullscreen, M: white noise, 1-4: subjects, ?: help)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isFullscreen || pendingCompletion) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        const st = useTimerStore.getState();
+        if (st.status === 'running') st.pause();
+        else st.start();
+        return;
+      }
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        setFullscreen(true);
+        return;
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        ambientSound.toggle();
+        toast.info(ambientSound.getSnapshot().isPlaying ? '已开启书房白噪音' : '已暂停白噪音');
+        return;
+      }
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setShowShortcuts((v) => !v);
+        return;
+      }
+      if (['1', '2', '3', '4'].includes(e.key)) {
+        const idx = Number(e.key) - 1;
+        const targetSubj = subjects[idx];
+        if (targetSubj) {
+          selectSubject(targetSubj.id);
+          toast.info(`已切换科目：${targetSubj.name}`);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen, pendingCompletion, subjects, selectSubject, setFullscreen]);
 
   const currentSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubjectId) ?? null,
@@ -207,6 +265,10 @@ export const FocusPage: React.FC = () => {
 
   const cyclePos = cycleCount % settings.longBreakInterval;
   const pinnedNote = companionData?.pinnedNote ?? null;
+  const latestIncomingCheer = useMemo(
+    () => (companionData?.recentCheers ?? []).find((c) => c.isIncoming) ?? null,
+    [companionData?.recentCheers]
+  );
   const dailyQuote = statsData?.recentQuote ?? null;
   const onlineFriends = (companionData?.friends ?? []).filter((f) => f.presence.isOnline);
 
@@ -243,6 +305,13 @@ export const FocusPage: React.FC = () => {
                   <p className="font-serif-editorial text-[15px] sm:text-base text-[var(--ink-primary)] leading-relaxed">
                     “{pinnedNote.content}”
                   </p>
+                  {latestIncomingCheer && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-secondary)]">
+                      <span>{latestIncomingCheer.fromDisplayName}</span>
+                      <span className="text-[var(--ink-muted)]">·</span>
+                      <span>{latestIncomingCheer.label}</span>
+                    </div>
+                  )}
                 </>
               ) : dailyQuote ? (
                 <>
@@ -559,8 +628,52 @@ export const FocusPage: React.FC = () => {
               </strong>{' '}
               次专注
             </span>
+            <button
+              type="button"
+              onClick={() => setShowShortcuts((v) => !v)}
+              title="查看键盘快捷键 (?)"
+              className="hidden sm:inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors"
+            >
+              <Keyboard className="w-3 h-3" />
+              <span>快捷键</span>
+            </button>
           </div>
         </div>
+
+        {showShortcuts && (
+          <div className="mt-3 pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11.5px] text-[var(--ink-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono-num text-[10.5px]">
+                Space
+              </kbd>
+              开始 / 暂停
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono-num text-[10.5px]">
+                F
+              </kbd>
+              书桌全屏
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono-num text-[10.5px]">
+                M
+              </kbd>
+              开关白噪音
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono-num text-[10.5px]">
+                1-4
+              </kbd>
+              切换科目
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono-num text-[10.5px]">
+                ?
+              </kbd>
+              收起提示
+            </span>
+          </div>
+        )}
       </section>
 
       {/* Linked Today Tasks Panel */}

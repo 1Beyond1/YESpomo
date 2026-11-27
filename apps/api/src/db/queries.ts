@@ -1,14 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  CHEER_PRESETS,
   DEFAULT_KAOYAN_SUBJECTS,
   DEFAULT_USER_SETTINGS,
   computeDaysLeft,
   formatLocalDate,
+  type CheerKind,
+  type CompanionCheerItem,
   type CompanionFriend,
   type CompanionNoteItem,
   type CompanionOverviewResponse,
   type DailyTrendItem,
+  type ExportedUserBackup,
   type FocusSessionItem,
   type HeatmapDay,
   type HourlyStatItem,
@@ -24,6 +28,7 @@ import {
   type TodoPriority,
   type UserProfile,
   type UserSettings,
+  type WeeklyInsight,
 } from '@yespomo/shared';
 import { getDailyQuote } from '../data/quotes.js';
 
@@ -495,9 +500,19 @@ function getHeatmapLevel(minutes: number): 0 | 1 | 2 | 3 | 4 {
   return 4;
 }
 
-function extractHourFromIso(startedAt: string): number | null {
+function extractHourFromIso(startedAt: string, tzOffsetMinutes?: number): number | null {
   const parsed = new Date(startedAt);
   if (Number.isFinite(parsed.getTime())) {
+    if (
+      typeof tzOffsetMinutes === 'number' &&
+      Number.isFinite(tzOffsetMinutes) &&
+      tzOffsetMinutes >= -840 &&
+      tzOffsetMinutes <= 840
+    ) {
+      // JS getTimezoneOffset() is UTC - local (e.g. -480 for UTC+8), so local = UTC - offset
+      const shifted = new Date(parsed.getTime() - tzOffsetMinutes * 60_000);
+      return shifted.getUTCHours();
+    }
     return parsed.getHours();
   }
   const match = /T(\d{2}):/.exec(startedAt);
@@ -541,7 +556,8 @@ export function getStatsOverview(
   db: DatabaseSync,
   userId: string,
   range: '7d' | '30d' | 'all',
-  todayDate: string
+  todayDate: string,
+  tzOffsetMinutes?: number
 ): StatsOverviewResponse {
   const userRow = db
     .prepare(
@@ -703,7 +719,7 @@ export function getStatsOverview(
 
   const hourBuckets = Array.from({ length: 24 }, () => ({ seconds: 0, sessions: 0 }));
   for (const row of hourlyRows) {
-    const hour = extractHourFromIso(row.started_at);
+    const hour = extractHourFromIso(row.started_at, tzOffsetMinutes);
     if (hour !== null && hour >= 0 && hour <= 23) {
       hourBuckets[hour]!.seconds += Number(row.actual_seconds ?? 0);
       hourBuckets[hour]!.sessions += 1;
@@ -721,12 +737,91 @@ export function getStatsOverview(
   const targetSchool = userRow?.target_school ?? '';
   const dailyGoalMinutes = Number(userRow?.daily_goal_minutes ?? 360);
 
+  // Weekly insight: compare last 7 days vs previous 7 days + calm subject balance tip
+  const weekMinutes = Math.round(Number(totals?.week_seconds ?? 0) / 60);
+  const prevWeekStart = addDays(todayDate, -13);
+  const prevWeekEnd = addDays(todayDate, -7);
+  const prevWeekRow = db
+    .prepare(
+      `SELECT SUM(actual_seconds) AS prev_seconds
+       FROM focus_sessions
+       WHERE user_id = ?
+         AND phase = 'focus'
+         AND status != 'abandoned'
+         AND session_date >= ?
+         AND session_date <= ?`
+    )
+    .get(userId, prevWeekStart, prevWeekEnd) as { prev_seconds: number | null } | undefined;
+  const prevWeekMinutes = Math.round(Number(prevWeekRow?.prev_seconds ?? 0) / 60);
+  const weekDeltaMinutes = weekMinutes - prevWeekMinutes;
+  const dailyAverageMinutes = Math.round(weekMinutes / 7);
+
+  let goalHitDays7d = 0;
+  for (let offset = -6; offset <= 0; offset += 1) {
+    const d = addDays(todayDate, offset);
+    if ((dailyMap.get(d)?.minutes ?? 0) >= dailyGoalMinutes) {
+      goalHitDays7d += 1;
+    }
+  }
+
+  const weekSubjectRows = db
+    .prepare(
+      `SELECT fs.subject_id, s.name AS subject_name, s.color AS subject_color,
+              SUM(fs.actual_seconds) AS total_seconds, COUNT(*) AS sessions
+       FROM focus_sessions fs
+       LEFT JOIN subjects s ON s.id = fs.subject_id
+       WHERE fs.user_id = ?
+         AND fs.phase = 'focus'
+         AND fs.status != 'abandoned'
+         AND fs.session_date >= ?
+         AND fs.session_date <= ?
+       GROUP BY fs.subject_id`
+    )
+    .all(userId, weekStart, todayDate) as unknown as Array<{
+    subject_id: string | null;
+    subject_name: string | null;
+    subject_color: string | null;
+    total_seconds: number;
+    sessions: number;
+  }>;
+  const weekSubjects = buildSubjectBreakdown(weekSubjectRows);
+  const activeSubjects = db
+    .prepare('SELECT id, name FROM subjects WHERE user_id = ? AND is_archived = 0 ORDER BY sort_order ASC')
+    .all(userId) as unknown as Array<{ id: string; name: string }>;
+
+  let suggestion = '开启今天的第一个番茄钟，稳稳建立专注节律。';
+  if (weekMinutes > 0) {
+    const coveredIds = new Set(weekSubjects.map((s) => s.subjectId).filter(Boolean));
+    const untouched = activeSubjects.find((s) => !coveredIds.has(s.id));
+    const topSubj = weekSubjects[0];
+    if (untouched) {
+      suggestion = `近 7 天「${untouched.name}」尚未安排专注，今天可插入 1 轮热身保持手感。`;
+    } else if (topSubj && topSubj.ratio >= 55 && weekSubjects.length >= 2) {
+      const lowSubj = weekSubjects[weekSubjects.length - 1]!;
+      suggestion = `本周重心集中在「${topSubj.name}」(${topSubj.ratio}%)，适当给「${lowSubj.name}」留出复盘窗口更利于全科稳分。`;
+    } else if (goalHitDays7d >= 5) {
+      suggestion = `近 7 天已有 ${goalHitDays7d} 天达成每日目标，节奏非常扎实，记得保证充足睡眠。`;
+    } else if (weekDeltaMinutes > 60) {
+      suggestion = `本周投入较上周增加 ${Math.round(weekDeltaMinutes / 60 * 10) / 10} 小时，保持这份专注惯性继续向前。`;
+    } else {
+      suggestion = '各科分布比较均衡，按计划推进真题与错题复盘即可。';
+    }
+  }
+
+  const weeklyInsight: WeeklyInsight = {
+    prevWeekMinutes,
+    weekDeltaMinutes,
+    dailyAverageMinutes,
+    goalHitDays7d,
+    suggestion,
+  };
+
   return {
     todayDate,
     todayMinutes: Math.round(Number(totals?.today_seconds ?? 0) / 60),
     todaySessions: Number(totals?.today_sessions ?? 0),
     dailyGoalMinutes,
-    weekMinutes: Math.round(Number(totals?.week_seconds ?? 0) / 60),
+    weekMinutes,
     totalMinutes: Math.round(Number(totals?.total_seconds ?? 0) / 60),
     totalSessions: Number(totals?.total_sessions ?? 0),
     streakDays: streak.streakDays,
@@ -738,6 +833,7 @@ export function getStatsOverview(
       targetSchool,
       daysLeft: computeDaysLeft(examDate, todayDate),
     },
+    weeklyInsight,
     heatmap,
     subjectBreakdown: buildSubjectBreakdown(rangeSubjectRows),
     todaySubjectBreakdown: buildSubjectBreakdown(todaySubjectRows),
@@ -1016,6 +1112,58 @@ export function getCompanionOverview(
     notes[0] ??
     null;
 
+  interface CheerRow {
+    id: string;
+    from_user_id: string;
+    from_display_name: string;
+    from_avatar_color: string;
+    to_user_id: string;
+    to_display_name: string;
+    kind: string;
+    created_at: string;
+  }
+
+  const cheerRows = db
+    .prepare(
+      `SELECT cc.id, cc.from_user_id, fu.display_name AS from_display_name,
+              fu.avatar_color AS from_avatar_color,
+              cc.to_user_id, tu.display_name AS to_display_name,
+              cc.kind, cc.created_at
+       FROM companion_cheers cc
+       JOIN users fu ON fu.id = cc.from_user_id
+       JOIN users tu ON tu.id = cc.to_user_id
+       WHERE cc.to_user_id = ? OR cc.from_user_id = ?
+       ORDER BY cc.created_at DESC
+       LIMIT 12`
+    )
+    .all(userId, userId) as unknown as CheerRow[];
+
+  const mapCheer = (row: CheerRow): CompanionCheerItem => {
+    const preset = CHEER_PRESETS.find((p) => p.kind === row.kind) ?? CHEER_PRESETS[0]!;
+    return {
+      id: row.id,
+      fromUserId: row.from_user_id,
+      fromDisplayName: row.from_display_name,
+      fromAvatarColor: row.from_avatar_color,
+      toUserId: row.to_user_id,
+      toDisplayName: row.to_display_name,
+      kind: preset.kind as CheerKind,
+      label: `${preset.emoji} ${preset.message}`,
+      createdAt: row.created_at,
+      isIncoming: row.to_user_id === userId,
+    };
+  };
+
+  const recentCheers = cheerRows.map(mapCheer);
+  const cutoff24hIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+  const receivedRow = db
+    .prepare(
+      `SELECT COUNT(*) AS cnt
+       FROM companion_cheers
+       WHERE to_user_id = ? AND created_at >= ?`
+    )
+    .get(userId, cutoff24hIso) as { cnt: number } | undefined;
+
   return {
     myFriendCode: meRow?.friend_code ?? '',
     myPresence: resolvePresence(myPresenceRow, nowMs),
@@ -1025,5 +1173,74 @@ export function getCompanionOverview(
     friends,
     notes,
     pinnedNote,
+    recentCheers,
+    todayReceivedCheers: Number(receivedRow?.cnt ?? 0),
+  };
+}
+
+export function getCompanionCheerById(
+  db: DatabaseSync,
+  cheerId: string,
+  viewerUserId: string
+): CompanionCheerItem | null {
+  const row = db
+    .prepare(
+      `SELECT cc.id, cc.from_user_id, fu.display_name AS from_display_name,
+              fu.avatar_color AS from_avatar_color,
+              cc.to_user_id, tu.display_name AS to_display_name,
+              cc.kind, cc.created_at
+       FROM companion_cheers cc
+       JOIN users fu ON fu.id = cc.from_user_id
+       JOIN users tu ON tu.id = cc.to_user_id
+       WHERE cc.id = ?`
+    )
+    .get(cheerId) as
+    | {
+        id: string;
+        from_user_id: string;
+        from_display_name: string;
+        from_avatar_color: string;
+        to_user_id: string;
+        to_display_name: string;
+        kind: string;
+        created_at: string;
+      }
+    | undefined;
+  if (!row) return null;
+  const preset = CHEER_PRESETS.find((p) => p.kind === row.kind) ?? CHEER_PRESETS[0]!;
+  return {
+    id: row.id,
+    fromUserId: row.from_user_id,
+    fromDisplayName: row.from_display_name,
+    fromAvatarColor: row.from_avatar_color,
+    toUserId: row.to_user_id,
+    toDisplayName: row.to_display_name,
+    kind: preset.kind as CheerKind,
+    label: `${preset.emoji} ${preset.message}`,
+    createdAt: row.created_at,
+    isIncoming: row.to_user_id === viewerUserId,
+  };
+}
+
+export function exportUserBackupData(
+  db: DatabaseSync,
+  userId: string,
+  todayDate: string
+): ExportedUserBackup | null {
+  const profile = getUserProfileById(db, userId);
+  if (!profile) return null;
+  const subjects = listSubjectsWithStats(db, userId, todayDate, true);
+  const todos = listTodosForUser(db, userId, { status: 'all' });
+  const sessions = listSessionsForUser(db, userId, { limit: 10000 });
+  const companion = getCompanionOverview(db, userId, todayDate);
+
+  return {
+    exportedAt: new Date().toISOString(),
+    appVersion: '0.2.0',
+    profile,
+    subjects,
+    todos,
+    sessions,
+    notes: companion.notes,
   };
 }

@@ -10,18 +10,22 @@ import {
   GraduationCap,
   Clock,
   Sparkles,
+  KeyRound,
+  Download,
 } from 'lucide-react';
 import {
   AVATAR_COLOR_PALETTE,
   DEFAULT_USER_SETTINGS,
+  formatLocalDate,
   type ChimeSound,
   type ThemePreference,
 } from '@yespomo/shared';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { playChime } from '../lib/soundEngine';
 import { setThemePreference } from '../lib/theme';
 import { requestNotificationPermission } from '../lib/timerEngine';
 import { useAuthStore } from '../store/useAuthStore';
+import { useTimerStore } from '../store/useTimerStore';
 import { toast } from '../store/useToastStore';
 
 const CHIME_OPTIONS: { id: ChimeSound; label: string; desc: string }[] = [
@@ -35,6 +39,7 @@ export const SettingsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
+  const clearOverridesAndSync = useTimerStore((s) => s.clearOverridesAndSync);
   const settings = user?.settings ?? DEFAULT_USER_SETTINGS;
 
   // Profile & Exam Goal state
@@ -63,6 +68,12 @@ export const SettingsPage: React.FC = () => {
   const [notifPerm, setNotifPerm] = useState<string>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   );
+
+  // Password & Backup state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -117,14 +128,66 @@ export const SettingsPage: React.FC = () => {
     onSuccess: (res) => {
       setUser(res.user);
       setThemePreference(res.user.settings.theme);
+      clearOverridesAndSync(res.user.settings);
       queryClient.invalidateQueries({ queryKey: ['stats'] });
       queryClient.invalidateQueries({ queryKey: ['companion'] });
-      toast.success('偏好设置已云端保存');
+      toast.success('偏好设置已云端保存并立即生效');
     },
     onError: () => {
       toast.error('保存失败，请检查输入项');
     },
   });
+
+  const passwordMutation = useMutation({
+    mutationFn: () =>
+      api.changePassword({
+        currentPassword,
+        newPassword,
+      }),
+    onSuccess: () => {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success('登录密码已更新');
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : '修改密码失败');
+    },
+  });
+
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.warning('新密码至少需要 6 位字符');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.warning('两次输入的新密码不一致');
+      return;
+    }
+    passwordMutation.mutate();
+  };
+
+  const handleExportBackup = async () => {
+    setExporting(true);
+    try {
+      const backup = await api.exportBackup();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `YESpomo-backup-${formatLocalDate()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`已导出 ${backup.sessions.length} 条专注记录与全部清单`);
+    } catch {
+      toast.error('导出备份失败，请稍后重试');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleRequestNotif = async () => {
     const res = await requestNotificationPermission();
@@ -493,6 +556,70 @@ export const SettingsPage: React.FC = () => {
           />
         </div>
       </section>
+
+      {/* Section 5: Security & Data Backup */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <form onSubmit={handlePasswordSubmit} className="paper-card rounded-2xl p-5 sm:p-6 space-y-3.5">
+          <h2 className="font-serif-editorial text-lg font-medium flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-[var(--accent)]" />
+            修改登录密码
+          </h2>
+          <input
+            type="password"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="输入当前密码"
+            className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent)] focus:outline-none text-sm"
+          />
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="输入新密码（至少 6 位）"
+            className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent)] focus:outline-none text-sm"
+          />
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="再次确认新密码"
+            className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent)] focus:outline-none text-sm"
+          />
+          <button
+            type="submit"
+            disabled={passwordMutation.isPending}
+            className="w-full py-2.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--accent)] hover:text-white border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] transition-colors disabled:opacity-50"
+          >
+            {passwordMutation.isPending ? '更新中…' : '更新密码'}
+          </button>
+        </form>
+
+        <section className="paper-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <h2 className="font-serif-editorial text-lg font-medium flex items-center gap-2">
+              <Download className="w-4 h-4 text-[var(--sage)]" />
+              备考数据备份导出
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              随时将你的全部科目、备考任务、历史专注记录、复盘小结与鼓励寄语导出为结构化 JSON 文件留作纪念与本地归档。
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => void handleExportBackup()}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[var(--sage-soft)] hover:bg-[var(--sage)] text-[var(--sage)] hover:text-white border border-[var(--sage)]/25 text-xs font-medium transition-colors disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            {exporting ? '正在打包数据…' : '一键导出完整 JSON 备份'}
+          </button>
+        </section>
+      </div>
     </div>
   );
 };

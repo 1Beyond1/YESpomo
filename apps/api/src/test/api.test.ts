@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type {
   AuthResponse,
+  CompanionCheerItem,
   CompanionNoteItem,
   CompanionOverviewResponse,
+  ExportedUserBackup,
   FocusSessionItem,
   HealthResponse,
   StatsOverviewResponse,
@@ -95,7 +97,7 @@ describe('YESpomo API Integration Tests', () => {
       assert.equal(health.status, 200);
       assert.deepEqual(health.data, {
         ok: true,
-        version: '0.1.0',
+        version: '0.2.0',
         inviteRequired: false,
       });
 
@@ -880,6 +882,196 @@ describe('YESpomo API Integration Tests', () => {
       assert.equal(companionRes.data.friends[0]!.presence.isOnline, true);
       assert.equal(companionRes.data.notes.length, 2);
       assert.ok(companionRes.data.pinnedNote);
+      assert.equal(companionRes.data.recentCheers.length, 1);
+      assert.equal(companionRes.data.todayReceivedCheers, 1);
+      assert.ok(statsRes.data.weeklyInsight.suggestion.length > 0);
+    } finally {
+      ctx.close();
+    }
+  });
+
+  it('supports password change, session delete completedPomos rollback, tzOffset stats, JSON backup export, and companion cheers', async () => {
+    const ctx = createTestApp();
+    try {
+      const userA = await registerUser(ctx.app, {
+        username: 'cheer_a',
+        email: 'cheera@yespomo.app',
+        password: 'oldpassword',
+        displayName: '早睡小研',
+      });
+      const userB = await registerUser(ctx.app, {
+        username: 'cheer_b',
+        email: 'cheerb@yespomo.app',
+        password: 'password123',
+        displayName: '图书馆搭子',
+      });
+
+      // 1. Change password: wrong current fails (401), valid succeeds (200)
+      const badChange = await jsonReq(
+        ctx.app,
+        'POST',
+        '/api/auth/password',
+        { currentPassword: 'wrong', newPassword: 'newpassword123' },
+        userA.token
+      );
+      assert.equal(badChange.status, 401);
+
+      const okChange = await jsonReq<{ ok: boolean }>(
+        ctx.app,
+        'POST',
+        '/api/auth/password',
+        { currentPassword: 'oldpassword', newPassword: 'newpassword123' },
+        userA.token
+      );
+      assert.equal(okChange.status, 200);
+      assert.equal(okChange.data.ok, true);
+
+      const oldLogin = await jsonReq(ctx.app, 'POST', '/api/auth/login', {
+        identifier: 'cheer_a',
+        password: 'oldpassword',
+      });
+      assert.equal(oldLogin.status, 401);
+
+      const newLogin = await jsonReq<AuthResponse>(ctx.app, 'POST', '/api/auth/login', {
+        identifier: 'cheer_a',
+        password: 'newpassword123',
+      });
+      assert.equal(newLogin.status, 200);
+
+      // 2. Deleting a counted focus session linked to a todo decrements completedPomos cleanly
+      const subjs = await jsonReq<{ subjects: SubjectItem[] }>(
+        ctx.app,
+        'GET',
+        '/api/subjects',
+        undefined,
+        userA.token
+      );
+      const mathId = subjs.data.subjects[0]!.id;
+      const todoRes = await jsonReq<{ todo: TodoItem }>(
+        ctx.app,
+        'POST',
+        '/api/todos',
+        { title: '高数错题二刷', subjectId: mathId, estimatedPomos: 2 },
+        userA.token
+      );
+      const todoId = todoRes.data.todo.id;
+
+      // 01:15 UTC === 09:15 in UTC+8 (tzOffset=-480)
+      const sessRes = await jsonReq<{ session: FocusSessionItem }>(
+        ctx.app,
+        'POST',
+        '/api/sessions',
+        {
+          subjectId: mathId,
+          todoId,
+          mode: 'pomodoro',
+          phase: 'focus',
+          plannedSeconds: 3000,
+          actualSeconds: 3000,
+          status: 'completed',
+          note: '早间高效',
+          startedAt: '2026-11-27T01:15:00.000Z',
+          endedAt: '2026-11-27T02:05:00.000Z',
+          sessionDate: '2026-11-27',
+        },
+        userA.token
+      );
+      assert.equal(sessRes.status, 201);
+
+      // Check tzOffset=-480 places 01:15 UTC into local hour 9 (not UTC hour 1)
+      const tzStats = await jsonReq<StatsOverviewResponse>(
+        ctx.app,
+        'GET',
+        '/api/stats/overview?range=7d&today=2026-11-27&tzOffset=-480',
+        undefined,
+        userA.token
+      );
+      assert.equal(tzStats.status, 200);
+      assert.equal(tzStats.data.hourlyDistribution[9]!.minutes, 50);
+      assert.equal(tzStats.data.hourlyDistribution[1]!.minutes, 0);
+      assert.equal(tzStats.data.weeklyInsight.dailyAverageMinutes, Math.round(50 / 7));
+
+      // Export full JSON backup
+      const backupRes = await jsonReq<ExportedUserBackup>(
+        ctx.app,
+        'GET',
+        '/api/stats/export?today=2026-11-27',
+        undefined,
+        userA.token
+      );
+      assert.equal(backupRes.status, 200);
+      assert.equal(backupRes.data.appVersion, '0.2.0');
+      assert.equal(backupRes.data.subjects.length, 4);
+      assert.equal(backupRes.data.todos.length, 1);
+      assert.equal(backupRes.data.sessions.length, 1);
+
+      // Delete the linked session -> completedPomos rolls back from 1 to 0
+      const delSess = await jsonReq<{ ok: boolean }>(
+        ctx.app,
+        'DELETE',
+        `/api/sessions/${sessRes.data.session.id}`,
+        undefined,
+        userA.token
+      );
+      assert.equal(delSess.status, 200);
+
+      const todosAfterDel = await jsonReq<{ todos: TodoItem[] }>(
+        ctx.app,
+        'GET',
+        '/api/todos',
+        undefined,
+        userA.token
+      );
+      assert.equal(todosAfterDel.data.todos[0]!.completedPomos, 0);
+
+      // 3. Companion cheers: rejected before pairing (403), succeeds after pairing (201), cooldown (429)
+      const cheerBeforePair = await jsonReq(
+        ctx.app,
+        'POST',
+        '/api/companion/cheers',
+        { toUserId: userB.user.id, kind: 'tea' },
+        userA.token
+      );
+      assert.equal(cheerBeforePair.status, 403);
+
+      await jsonReq(
+        ctx.app,
+        'POST',
+        '/api/companion/connect',
+        { friendCode: userB.user.friendCode },
+        userA.token
+      );
+
+      const cheerOk = await jsonReq<{ cheer: CompanionCheerItem }>(
+        ctx.app,
+        'POST',
+        '/api/companion/cheers',
+        { toUserId: userB.user.id, kind: 'tea' },
+        userA.token
+      );
+      assert.equal(cheerOk.status, 201);
+      assert.equal(cheerOk.data.cheer.kind, 'tea');
+      assert.equal(cheerOk.data.cheer.toDisplayName, '图书馆搭子');
+
+      const cheerCooldown = await jsonReq(
+        ctx.app,
+        'POST',
+        '/api/companion/cheers',
+        { toUserId: userB.user.id, kind: 'clap' },
+        userA.token
+      );
+      assert.equal(cheerCooldown.status, 429);
+
+      const compB = await jsonReq<CompanionOverviewResponse>(
+        ctx.app,
+        'GET',
+        '/api/companion/overview?today=2026-11-27',
+        undefined,
+        userB.token
+      );
+      assert.equal(compB.data.todayReceivedCheers, 1);
+      assert.equal(compB.data.recentCheers.length, 1);
+      assert.equal(compB.data.recentCheers[0]!.isIncoming, true);
     } finally {
       ctx.close();
     }

@@ -114,12 +114,24 @@ export function initDatabase(dbPath: string): DatabaseSync {
       FOREIGN KEY(to_user_id) REFERENCES users(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS companion_cheers (
+      id TEXT PRIMARY KEY,
+      from_user_id TEXT NOT NULL,
+      to_user_id TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'tea',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(from_user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY(to_user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_subjects_user ON subjects(user_id, is_archived, sort_order);
     CREATE INDEX IF NOT EXISTS idx_todos_user ON todos(user_id, is_done, sort_order);
     CREATE INDEX IF NOT EXISTS idx_sessions_user_date ON focus_sessions(user_id, session_date);
     CREATE INDEX IF NOT EXISTS idx_sessions_client ON focus_sessions(client_id);
     CREATE INDEX IF NOT EXISTS idx_notes_created ON companion_notes(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_friendships_user ON friendships(user_id);
+    CREATE INDEX IF NOT EXISTS idx_cheers_to_created ON companion_cheers(to_user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_cheers_from_created ON companion_cheers(from_user_id, created_at DESC);
   `);
 
   return db;

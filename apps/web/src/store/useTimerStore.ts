@@ -111,6 +111,7 @@ interface TimerState extends PersistedTimerState {
   lastBreakCompletedAt: number | null;
 
   syncFromSettings: (settings: UserSettings) => void;
+  clearOverridesAndSync: (settings: UserSettings) => void;
   setMode: (mode: TimerMode, settings: UserSettings) => void;
   setPhase: (phase: TimerPhase, settings: UserSettings) => void;
   applyPomodoroPreset: (focusMinutes: number, shortBreakMinutes: number) => void;
@@ -198,6 +199,33 @@ export const useTimerStore = create<TimerState>((set, get) => ({
         ...prev,
         plannedSeconds: nextPlanned,
         displaySeconds: prev.mode === 'stopwatch' ? 0 : nextPlanned,
+      };
+      savePersisted(extractPersisted(next));
+      return next;
+    });
+  },
+
+  clearOverridesAndSync: (settings) => {
+    set((prev) => {
+      const cleared = {
+        focusMinutesOverride: null,
+        shortBreakMinutesOverride: null,
+        examMinutesOverride: null,
+      };
+      const nextPlanned =
+        prev.status === 'idle'
+          ? getPlannedForPhase(prev.mode, prev.phase, settings, cleared)
+          : prev.plannedSeconds;
+      const next: TimerState = {
+        ...prev,
+        ...cleared,
+        plannedSeconds: nextPlanned,
+        displaySeconds:
+          prev.status === 'idle'
+            ? prev.mode === 'stopwatch'
+              ? 0
+              : nextPlanned
+            : prev.displaySeconds,
       };
       savePersisted(extractPersisted(next));
       return next;

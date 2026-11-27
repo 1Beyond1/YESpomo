@@ -12,7 +12,13 @@ import {
   Coffee,
   Sparkles,
 } from 'lucide-react';
-import { MOOD_TAGS, formatLocalDate, formatMinutesZh } from '@yespomo/shared';
+import {
+  CHEER_PRESETS,
+  MOOD_TAGS,
+  formatLocalDate,
+  formatMinutesZh,
+  type CheerKind,
+} from '@yespomo/shared';
 import { api, ApiError } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { toast } from '../store/useToastStore';
@@ -23,6 +29,16 @@ function formatRemainingUntil(endsAt: string | null): string | null {
   if (diffSec <= 0) return null;
   const mins = Math.ceil(diffSec / 60);
   return `剩余约 ${mins} 分钟`;
+}
+
+function formatRelativeTime(iso: string): string {
+  const diffMs = Math.max(0, Date.now() - Date.parse(iso));
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return '刚刚';
+  if (mins < 60) return `${mins} 分钟前`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} 小时前`;
+  return `${Math.floor(hrs / 24)} 天前`;
 }
 
 export const CompanionPage: React.FC = () => {
@@ -89,6 +105,18 @@ export const CompanionPage: React.FC = () => {
     },
   });
 
+  const sendCheerMutation = useMutation({
+    mutationFn: ({ toUserId, kind }: { toUserId: string; kind: CheerKind }) =>
+      api.sendCheer({ toUserId, kind }),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['companion'] });
+      toast.success(`已向 ${res.cheer.toDisplayName} 送出暖心互动`);
+    },
+    onError: (err) => {
+      toast.info(err instanceof ApiError ? err.message : '发送互动失败');
+    },
+  });
+
   const handleCopyCode = async () => {
     const code = data?.myFriendCode || user?.friendCode;
     if (!code) return;
@@ -104,6 +132,7 @@ export const CompanionPage: React.FC = () => {
 
   const friends = data?.friends ?? [];
   const notes = data?.notes ?? [];
+  const recentCheers = data?.recentCheers ?? [];
   const myCode = data?.myFriendCode || user?.friendCode || '—';
 
   return (
@@ -113,7 +142,7 @@ export const CompanionPage: React.FC = () => {
           自习陪伴与每日寄语
         </h1>
         <p className="text-sm text-[var(--ink-secondary)] mt-1">
-          彼此安静陪伴自习，看见此刻都在努力的微光，顺手留一句温柔鼓励
+          彼此安静陪伴自习，隔空递一杯热茶，顺手留一句温柔鼓励
         </p>
       </div>
 
@@ -146,7 +175,7 @@ export const CompanionPage: React.FC = () => {
               </button>
             </div>
             <p className="text-[11.5px] text-[var(--ink-muted)] mt-2 leading-relaxed">
-              把配对码发给你的备考搭子或朋友，绑定后即可看到彼此的实时专注状态与每日鼓励寄语。
+              把配对码发给你的备考搭子或朋友，绑定后即可看到彼此的实时专注状态、隔空轻拍加油与每日鼓励寄语。
             </p>
           </div>
 
@@ -277,8 +306,8 @@ export const CompanionPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* My Own Card */}
             {user && data && (
-              <div className="paper-card rounded-2xl p-5 border-[var(--accent)]/25 relative">
-                <div className="flex items-center justify-between gap-3">
+              <div className="paper-card rounded-2xl p-5 border-[var(--accent)]/25 relative flex flex-col justify-between">
+                <div>
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-medium shrink-0"
@@ -298,25 +327,31 @@ export const CompanionPage: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="mt-4 px-3 py-2 rounded-xl bg-[var(--bg-subtle)] text-xs flex items-center gap-2">
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${
-                      data.myPresence.status === 'focusing'
-                        ? 'bg-[var(--accent)] animate-pulse'
+                  <div className="mt-4 px-3 py-2 rounded-xl bg-[var(--bg-subtle)] text-xs flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        data.myPresence.status === 'focusing'
+                          ? 'bg-[var(--accent)] animate-pulse'
+                          : data.myPresence.status === 'break'
+                            ? 'bg-[var(--sage)]'
+                            : 'bg-[var(--ink-muted)]/50'
+                      }`}
+                    />
+                    <span className="truncate text-[var(--ink-primary)]">
+                      {data.myPresence.status === 'focusing'
+                        ? `正在专注${data.myPresence.subjectName ? ` · ${data.myPresence.subjectName}` : ''}`
                         : data.myPresence.status === 'break'
-                          ? 'bg-[var(--sage)]'
-                          : 'bg-[var(--ink-muted)]/50'
-                    }`}
-                  />
-                  <span className="truncate text-[var(--ink-primary)]">
-                    {data.myPresence.status === 'focusing'
-                      ? `正在专注${data.myPresence.subjectName ? ` · ${data.myPresence.subjectName}` : ''}`
-                      : data.myPresence.status === 'break'
-                        ? '正在休息放松'
-                        : '暂未开启番茄'}
-                  </span>
+                          ? '正在休息放松'
+                          : '暂未开启番茄'}
+                    </span>
+                  </div>
+
+                  {data.todayReceivedCheers > 0 && (
+                    <div className="mt-2.5 text-[11.5px] text-[var(--accent)]">
+                      近 24 小时收到 {data.todayReceivedCheers} 份暖心打气
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-mono-num">
@@ -331,7 +366,7 @@ export const CompanionPage: React.FC = () => {
               </div>
             )}
 
-            {/* Friend Cards */}
+            {/* Friend Cards with Warm Cheer Buttons */}
             {friends.map((friend) => {
               const isFocusing = friend.presence.isOnline && friend.presence.status === 'focusing';
               const isBreak = friend.presence.isOnline && friend.presence.status === 'break';
@@ -403,6 +438,28 @@ export const CompanionPage: React.FC = () => {
                         正在推进：{friend.presence.taskTitle}
                       </div>
                     )}
+
+                    {/* Quiet 1-Tap Cheer Actions (Never interrupts focus) */}
+                    <div className="mt-3.5 flex items-center gap-1.5 flex-wrap">
+                      {CHEER_PRESETS.map((preset) => (
+                        <button
+                          key={preset.kind}
+                          type="button"
+                          disabled={sendCheerMutation.isPending}
+                          onClick={() =>
+                            sendCheerMutation.mutate({
+                              toUserId: friend.userId,
+                              kind: preset.kind,
+                            })
+                          }
+                          title={preset.message}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-canvas)] hover:bg-[var(--accent-soft)] border border-[var(--border-hairline)] hover:border-[var(--accent)]/35 text-[11px] text-[var(--ink-secondary)] hover:text-[var(--accent)] transition-colors disabled:opacity-50"
+                        >
+                          <span>{preset.emoji}</span>
+                          <span>{preset.shortLabel}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs font-mono-num">
@@ -430,6 +487,32 @@ export const CompanionPage: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* Recent Quiet Cheers Timeline */}
+      {recentCheers.length > 0 && (
+        <section className="paper-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif-editorial text-base font-medium">最近暖心轻互动</h2>
+            <span className="text-[11px] text-[var(--ink-muted)]">安静送达，不打扰专注</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {recentCheers.slice(0, 8).map((c) => (
+              <div
+                key={c.id}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs"
+              >
+                <span className="font-medium text-[var(--ink-primary)]">
+                  {c.isIncoming ? c.fromDisplayName : `你 → ${c.toDisplayName}`}
+                </span>
+                <span className="text-[var(--ink-secondary)]">{c.label}</span>
+                <span className="text-[10.5px] text-[var(--ink-muted)] font-mono-num">
+                  {formatRelativeTime(c.createdAt)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Encouragement Notes Wall */}
       <section className="space-y-3">

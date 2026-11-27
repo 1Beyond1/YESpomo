@@ -345,5 +345,11 @@ export function seedDemoData(db: DatabaseSync, enabled: boolean): void {
       today,
       new Date(now.getTime() - 25 * 60_000).toISOString()
     );
+
+    // 1 warm sample cheer from companion to demo
+    db.prepare(
+      `INSERT INTO companion_cheers (id, from_user_id, to_user_id, kind, created_at)
+       VALUES (?, ?, ?, 'tea', ?)`
+    ).run(randomUUID(), companionId, demoId, new Date(now.getTime() - 12 * 60_000).toISOString());
   });
 }

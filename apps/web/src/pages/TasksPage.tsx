@@ -10,6 +10,9 @@ import {
   BookMarked,
   Clock3,
   Flame,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 import {
   SUBJECT_COLOR_PALETTE,
@@ -41,11 +44,24 @@ export const TasksPage: React.FC = () => {
   const [newEstPomos, setNewEstPomos] = useState(2);
   const [newPriority, setNewPriority] = useState<TodoPriority>(1);
 
-  // Subject create form
+  // Subject create & inline edit form
   const [showAddSubject, setShowAddSubject] = useState(false);
   const [subjName, setSubjName] = useState('');
   const [subjColor, setSubjColor] = useState(SUBJECT_COLOR_PALETTE[0].hex);
   const [subjGoalHours, setSubjGoalHours] = useState(8);
+
+  const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
+  const [editSubjName, setEditSubjName] = useState('');
+  const [editSubjColor, setEditSubjColor] = useState(SUBJECT_COLOR_PALETTE[0].hex);
+  const [editSubjGoalHours, setEditSubjGoalHours] = useState(8);
+
+  // Todo inline edit state
+  const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
+  const [editTodoTitle, setEditTodoTitle] = useState('');
+  const [editTodoSubjectId, setEditTodoSubjectId] = useState<string>('');
+  const [editTodoEstPomos, setEditTodoEstPomos] = useState(2);
+  const [editTodoPriority, setEditTodoPriority] = useState<TodoPriority>(1);
+  const [clearingDone, setClearingDone] = useState(false);
 
   // Manual backfill form
   const [manualSubjectId, setManualSubjectId] = useState('');
@@ -114,6 +130,60 @@ export const TasksPage: React.FC = () => {
       toast.info('已删除任务');
     },
   });
+
+  const updateTodoMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: {
+        title: string;
+        subjectId: string | null;
+        estimatedPomos: number;
+        priority: TodoPriority;
+      };
+    }) => api.updateTodo(id, payload),
+    onSuccess: () => {
+      setEditingTodoId(null);
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
+      toast.success('任务已更新');
+    },
+    onError: () => toast.error('更新任务失败'),
+  });
+
+  const updateSubjectMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: { name: string; color: string; weeklyGoalMinutes: number };
+    }) => api.updateSubject(id, payload),
+    onSuccess: () => {
+      setEditingSubjectId(null);
+      queryClient.invalidateQueries({ queryKey: ['subjects'] });
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      toast.success('科目设置已更新');
+    },
+    onError: () => toast.error('更新科目失败'),
+  });
+
+  const handleClearCompletedTodos = async () => {
+    const doneTodos = allTodos.filter((t) => t.isDone);
+    if (doneTodos.length === 0) return;
+    setClearingDone(true);
+    try {
+      await Promise.all(doneTodos.map((t) => api.deleteTodo(t.id)));
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
+      toast.success(`已清理 ${doneTodos.length} 条已完成任务`);
+    } catch {
+      toast.error('清理失败，请稍后重试');
+    } finally {
+      setClearingDone(false);
+    }
+  };
 
   const createSubjectMutation = useMutation({
     mutationFn: () =>
@@ -293,29 +363,41 @@ export const TasksPage: React.FC = () => {
               ))}
             </div>
 
-            <div className="inline-flex p-0.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs">
-              <button
-                type="button"
-                onClick={() => setShowCompleted(false)}
-                className={`px-3 py-1 rounded-md transition-colors ${
-                  !showCompleted
-                    ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium'
-                    : 'text-[var(--ink-muted)]'
-                }`}
-              >
-                待完成 ({activeCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCompleted(true)}
-                className={`px-3 py-1 rounded-md transition-colors ${
-                  showCompleted
-                    ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium'
-                    : 'text-[var(--ink-muted)]'
-                }`}
-              >
-                已完成 ({doneCount})
-              </button>
+            <div className="flex items-center gap-2">
+              {showCompleted && doneCount > 0 && (
+                <button
+                  type="button"
+                  disabled={clearingDone}
+                  onClick={() => void handleClearCompletedTodos()}
+                  className="px-2.5 py-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--clay-soft)] hover:text-[var(--clay)] text-xs text-[var(--ink-secondary)] transition-colors disabled:opacity-50"
+                >
+                  {clearingDone ? '清理中…' : '清空已完成'}
+                </button>
+              )}
+              <div className="inline-flex p-0.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs">
+                <button
+                  type="button"
+                  onClick={() => setShowCompleted(false)}
+                  className={`px-3 py-1 rounded-md transition-colors ${
+                    !showCompleted
+                      ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium'
+                      : 'text-[var(--ink-muted)]'
+                  }`}
+                >
+                  待完成 ({activeCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCompleted(true)}
+                  className={`px-3 py-1 rounded-md transition-colors ${
+                    showCompleted
+                      ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium'
+                      : 'text-[var(--ink-muted)]'
+                  }`}
+                >
+                  已完成 ({doneCount})
+                </button>
+              </div>
             </div>
           </div>
 
@@ -328,7 +410,98 @@ export const TasksPage: React.FC = () => {
                 {showCompleted ? '还没有已完成的任务，完成一个番茄后记得勾掉它' : '该分类下暂无待办任务'}
               </div>
             ) : (
-              filteredTodos.map((todo) => (
+              filteredTodos.map((todo) => {
+                const isEditing = editingTodoId === todo.id;
+                if (isEditing) {
+                  return (
+                    <form
+                      key={todo.id}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!editTodoTitle.trim()) return;
+                        updateTodoMutation.mutate({
+                          id: todo.id,
+                          payload: {
+                            title: editTodoTitle.trim(),
+                            subjectId: editTodoSubjectId || null,
+                            estimatedPomos: editTodoEstPomos,
+                            priority: editTodoPriority,
+                          },
+                        });
+                      }}
+                      className="px-4 sm:px-5 py-3.5 bg-[var(--bg-subtle)]/65 space-y-2.5"
+                    >
+                      <input
+                        type="text"
+                        required
+                        value={editTodoTitle}
+                        onChange={(e) => setEditTodoTitle(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--accent)] text-sm focus:outline-none"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={editTodoSubjectId}
+                            onChange={(e) => setEditTodoSubjectId(e.target.value)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)]"
+                          >
+                            <option value="">不关联科目</option>
+                            {subjects.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                          <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
+                            预计
+                            <input
+                              type="number"
+                              min={1}
+                              max={20}
+                              value={editTodoEstPomos}
+                              onChange={(e) =>
+                                setEditTodoEstPomos(Math.max(1, Number(e.target.value) || 1))
+                              }
+                              className="w-10 text-center font-mono-num bg-transparent focus:outline-none"
+                            />
+                            番茄
+                          </label>
+                          <select
+                            value={editTodoPriority}
+                            onChange={(e) =>
+                              setEditTodoPriority(Number(e.target.value) as TodoPriority)
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)]"
+                          >
+                            <option value={1}>常规</option>
+                            <option value={2}>重要</option>
+                            <option value={3}>冲刺</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="submit"
+                            disabled={updateTodoMutation.isPending}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white font-medium"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            保存
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTodoId(null)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)]"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            取消
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  );
+                }
+
+                return (
                 <div
                   key={todo.id}
                   className="px-4 sm:px-5 py-3.5 flex items-center gap-3 hover:bg-[var(--bg-surface-hover)]/60 transition-colors group"
@@ -386,7 +559,7 @@ export const TasksPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     {!todo.isDone && (
                       <button
                         type="button"
@@ -402,6 +575,21 @@ export const TasksPage: React.FC = () => {
                     )}
                     <button
                       type="button"
+                      onClick={() => {
+                        setEditingTodoId(todo.id);
+                        setEditTodoTitle(todo.title);
+                        setEditTodoSubjectId(todo.subjectId ?? '');
+                        setEditTodoEstPomos(todo.estimatedPomos);
+                        setEditTodoPriority(todo.priority);
+                      }}
+                      aria-label="编辑任务"
+                      title="编辑任务"
+                      className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => deleteTodoMutation.mutate(todo.id)}
                       aria-label="删除任务"
                       className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--clay)] hover:bg-[var(--clay-soft)] transition-colors"
@@ -410,7 +598,8 @@ export const TasksPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
@@ -493,6 +682,81 @@ export const TasksPage: React.FC = () => {
 
             <div className="space-y-3">
               {subjects.map((s) => {
+                const isEditingSubj = editingSubjectId === s.id;
+                if (isEditingSubj) {
+                  return (
+                    <form
+                      key={s.id}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!editSubjName.trim()) return;
+                        updateSubjectMutation.mutate({
+                          id: s.id,
+                          payload: {
+                            name: editSubjName.trim(),
+                            color: editSubjColor,
+                            weeklyGoalMinutes: Math.max(60, Math.round(editSubjGoalHours * 60)),
+                          },
+                        });
+                      }}
+                      className="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--accent)]/40 space-y-2.5"
+                    >
+                      <input
+                        type="text"
+                        required
+                        value={editSubjName}
+                        onChange={(e) => setEditSubjName(e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs focus:border-[var(--accent)] focus:outline-none"
+                      />
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {SUBJECT_COLOR_PALETTE.map((c) => (
+                          <button
+                            key={c.hex}
+                            type="button"
+                            title={c.name}
+                            onClick={() => setEditSubjColor(c.hex)}
+                            className={`w-5 h-5 rounded-full transition-transform ${
+                              editSubjColor === c.hex
+                                ? 'scale-115 ring-2 ring-offset-1 ring-[var(--ink-primary)] ring-offset-[var(--bg-subtle)]'
+                                : 'opacity-75 hover:opacity-100'
+                            }`}
+                            style={{ backgroundColor: c.hex }}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[var(--ink-secondary)]">每周目标（小时）</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={editSubjGoalHours}
+                          onChange={(e) =>
+                            setEditSubjGoalHours(Math.max(1, Number(e.target.value) || 1))
+                          }
+                          className="w-16 px-2 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-center font-mono-num"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="submit"
+                          disabled={updateSubjectMutation.isPending}
+                          className="flex-1 py-1.5 rounded-lg bg-[var(--accent)] text-white text-xs font-medium"
+                        >
+                          保存修改
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingSubjectId(null)}
+                          className="px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs text-[var(--ink-secondary)]"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    </form>
+                  );
+                }
+
                 const pct =
                   s.weeklyGoalMinutes > 0
                     ? Math.min(100, Math.round((s.weekMinutes / s.weeklyGoalMinutes) * 100))
@@ -510,10 +774,25 @@ export const TasksPage: React.FC = () => {
                         />
                         <span className="text-sm font-medium truncate">{s.name}</span>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-mono-num text-[11px] text-[var(--ink-secondary)]">
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="font-mono-num text-[11px] text-[var(--ink-secondary)] mr-1">
                           本周 {formatMinutesZh(s.weekMinutes)}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSubjectId(s.id);
+                            setEditSubjName(s.name);
+                            setEditSubjColor(s.color);
+                            setEditSubjGoalHours(
+                              Math.max(1, Math.round(s.weeklyGoalMinutes / 60))
+                            );
+                          }}
+                          title="编辑科目"
+                          className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                         {subjects.length > 1 && (
                           <button
                             type="button"

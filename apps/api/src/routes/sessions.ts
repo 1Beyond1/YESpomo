@@ -169,12 +169,27 @@ export function createSessionRoutes({ db, config }: AppDeps): Hono<AppBindings> 
     const userId = c.get('userId');
     const id = c.req.param('id');
 
-    const result = db
-      .prepare('DELETE FROM focus_sessions WHERE id = ? AND user_id = ?')
-      .run(id, userId);
-    if (Number(result.changes) === 0) {
+    const existing = db
+      .prepare(
+        'SELECT id, todo_id, phase, status FROM focus_sessions WHERE id = ? AND user_id = ?'
+      )
+      .get(id, userId) as
+      | { id: string; todo_id: string | null; phase: string; status: string }
+      | undefined;
+
+    if (!existing) {
       return c.json({ error: '专注记录不存在' }, 404);
     }
+
+    runInTransaction(db, () => {
+      db.prepare('DELETE FROM focus_sessions WHERE id = ? AND user_id = ?').run(id, userId);
+
+      if (existing.todo_id && existing.phase === 'focus' && existing.status !== 'abandoned') {
+        db.prepare(
+          'UPDATE todos SET completed_pomos = MAX(0, completed_pomos - 1) WHERE id = ? AND user_id = ?'
+        ).run(existing.todo_id, userId);
+      }
+    });
 
     return c.json({ ok: true });
   });

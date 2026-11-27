@@ -77,7 +77,7 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
   app.get('/api/health', (c) => {
     return c.json({
       ok: true,
-      version: '0.1.0',
+      version: '0.2.0',
       inviteRequired: Boolean(cfg.inviteCode),
     });
   });

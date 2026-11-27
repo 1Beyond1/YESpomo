@@ -146,6 +146,14 @@ export interface ExamCountdown {
   daysLeft: number;
 }
 
+export interface WeeklyInsight {
+  prevWeekMinutes: number;
+  weekDeltaMinutes: number;
+  dailyAverageMinutes: number;
+  goalHitDays7d: number;
+  suggestion: string;
+}
+
 export interface StatsOverviewResponse {
   todayDate: string;
   todayMinutes: number;
@@ -158,6 +166,7 @@ export interface StatsOverviewResponse {
   longestStreak: number;
   totalStudyDays: number;
   examCountdown: ExamCountdown;
+  weeklyInsight: WeeklyInsight;
   heatmap: HeatmapDay[];
   subjectBreakdown: SubjectStatItem[];
   todaySubjectBreakdown: SubjectStatItem[];
@@ -205,6 +214,21 @@ export interface CompanionNoteItem {
   isMine: boolean;
 }
 
+export type CheerKind = 'tea' | 'lamp' | 'orange' | 'clap';
+
+export interface CompanionCheerItem {
+  id: string;
+  fromUserId: string;
+  fromDisplayName: string;
+  fromAvatarColor: string;
+  toUserId: string;
+  toDisplayName: string;
+  kind: CheerKind;
+  label: string;
+  createdAt: string;
+  isIncoming: boolean;
+}
+
 export interface CompanionOverviewResponse {
   myFriendCode: string;
   myPresence: PresenceItem;
@@ -214,4 +238,16 @@ export interface CompanionOverviewResponse {
   friends: CompanionFriend[];
   notes: CompanionNoteItem[];
   pinnedNote: CompanionNoteItem | null;
+  recentCheers: CompanionCheerItem[];
+  todayReceivedCheers: number;
+}
+
+export interface ExportedUserBackup {
+  exportedAt: string;
+  appVersion: string;
+  profile: UserProfile;
+  subjects: SubjectItem[];
+  todos: TodoItem[];
+  sessions: FocusSessionItem[];
+  notes: CompanionNoteItem[];
 }

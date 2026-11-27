@@ -128,3 +128,13 @@ export const createCompanionNoteSchema = z.object({
   moodTag: z.string().trim().max(16).default('加油打气'),
   noteDate: z.string().regex(isoDateRegex).optional(),
 });
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, '请输入当前密码').max(72),
+  newPassword: z.string().min(6, '新密码至少 6 位').max(72, '密码过长'),
+});
+
+export const createCheerSchema = z.object({
+  toUserId: z.string().trim().min(1, '请选择要互动的研友'),
+  kind: z.enum(['tea', 'lamp', 'orange', 'clap']).default('tea'),
+});

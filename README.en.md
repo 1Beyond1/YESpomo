@@ -13,7 +13,7 @@ Calm focus, steady progress. **YESpomo** is a self-hosted, minimalist editorial 
 
 Author & Maintainer: [1Beyond1](https://github.com/1Beyond1) · [Repository](https://github.com/1Beyond1/YESpomo) · [Changelog](CHANGELOG.md)
 
-**Current Version: v0.1.0** — Designed for desktop, tablet (standing desk clock), and mobile browsers with PWA home-screen support. Ships with a drift-free Web Worker timer engine, Pomodoro / Stopwatch / Full Exam modes, zero-CDN Web Audio ambient mixer & warm chimes, exam countdown & subject goals, a 16-week focus heatmap, high-DPI check-in poster exports, a private study companion room with daily encouragement notes, and single-command Docker Compose + Caddy deployment.
+**Current Version: v0.2.0** — Designed for desktop, tablet (standing desk clock), and mobile browsers with PWA home-screen support. Ships with a drift-free Web Worker timer engine, Pomodoro / Stopwatch / Full Exam modes with desktop keyboard shortcuts, zero-CDN Web Audio ambient mixer & warm chimes, exam countdown & inline subject/task management, weekly balance insights & interactive 16-week focus heatmap, high-DPI check-in poster exports, a private study companion room with quiet cheers & daily notes, full JSON backup export, and single-command Docker Compose + Caddy deployment.
 
 ## Interface Preview
 
@@ -35,7 +35,7 @@ One-click warm dark charcoal palette designed for long evening study sessions wi
 
 - **Anti-Throttle Timer Engine**: Driven by an inline Web Worker and absolute timestamps (`endsAt` / `startedAt`) with `visibilitychange` reconciliation and `localStorage` persistence — switching tabs, refreshing, or waking a tablet never loses a second. Browser tab titles mirror the live countdown.
 - **Three Study Modes**: Classic & exam-paced Pomodoro presets (`25/5`, `50/10`, `45/10`, `90/15` + long-break cycles), uninterrupted Stopwatch mode for full past-paper sets, and timed Mock Exam mode (`180 / 120 / 90` minutes).
-- **Immersive Fullscreen Desk Clock**: Expands into a distraction-free desk clock with automatic `Screen Wake Lock` support, decoupled from OS fullscreen so learners can comfortably study in split-screen (`Space` to play/pause, `Esc` to exit).
+- **Immersive Fullscreen Desk Clock & Shortcuts**: Expands into a distraction-free desk clock with automatic `Screen Wake Lock` support, decoupled from OS fullscreen for comfortable split-screen study. Supports desktop shortcuts: `Space` (play/pause), `F` (fullscreen), `M` (ambient toggle), `1–4` (switch subjects), and `?` (shortcut legend).
 
 ### 2. Zero-Dependency Web Audio Chimes & Ambient Mixer
 
@@ -44,13 +44,13 @@ One-click warm dark charcoal palette designed for long evening study sessions wi
 
 ### 3. Exam Countdown, Task Linking & Visual Check-In Posters
 
-- **Subjects & Linked Todos**: Pre-seeded with muted earth-tone exam subjects (`Math`, `English`, `Major`, `Politics`) with customizable colors and weekly hour goals; click any todo to jump straight into focus, auto-increment completed pomodoros, or manually backfill offline library sessions.
-- **Analytics & Shareable Posters**: 16-week terracotta focus heatmap, subject allocation breakdown, 14-day focus trend, 24-hour peak rhythm analysis, editable session reflections, and client-side HTML5 Canvas `1080×1440` PNG check-in posters in both light parchment and dark charcoal themes.
+- **Subjects & Linked Todos**: Pre-seeded with muted earth-tone exam subjects (`Math`, `English`, `Major`, `Politics`) with inline editing for subjects and todos, weekly hour goals, one-click focus launch, bulk completed-task cleanup, and manual session backfill.
+- **Weekly Insights, Interactive Heatmap & Posters**: Automatic 7-day delta and subject balance insights, interactive 16-week terracotta heatmap (click any day cell to filter that day's session journal), subject allocation, 14-day trend, timezone-accurate 24-hour rhythm chart, and client-side HTML5 Canvas `1080×1440` PNG check-in posters in light and dark themes.
 
-### 4. Study Companion Room, Daily Notes & Offline-First Sync
+### 4. Study Companion Room, Quiet Cheers & Data Ownership
 
-- **Private Companion Pairing**: Connect via a 6-character friend code (e.g., `YP-7K3M`) to view each other's live focusing status, today's minutes, and streaks, and pin warm daily encouragement notes directly onto your partner's Focus page.
-- **Offline Queue & PWA**: Persistent background session sync queue with `client_id` idempotency prevents losing completed sessions on flaky Wi-Fi; ships with rounded transparent and full-bleed maskable PNG icons (`180px`, `192px`, `512px`), `manifest.webmanifest`, and Service Worker caching.
+- **Private Companion Pairing & Quiet Cheers**: Connect via a 6-character friend code (e.g., `YP-7K3M`) to view live focusing status, today's minutes, and streaks, send quiet one-tap cheers (`Warm Tea`, `Study Lamp`, `Break Reminder`, `Silent Cheer`) without interrupting focus, and pin warm daily notes onto your partner's Focus page.
+- **Offline Queue, Password Self-Service & JSON Backup**: Persistent background sync queue with `client_id` idempotency, self-service password change, one-click full JSON backup export, and rounded transparent + maskable PNG PWA icons (`180px`, `192px`, `512px`).
 
 ## Local Setup & Development
 

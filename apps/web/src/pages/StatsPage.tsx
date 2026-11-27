@@ -10,6 +10,9 @@ import {
   Pencil,
   Check,
   X,
+  TrendingUp,
+  TrendingDown,
+  Sparkles,
 } from 'lucide-react';
 import { formatLocalDate, formatMinutesZh } from '@yespomo/shared';
 import { Heatmap } from '../components/Heatmap';
@@ -35,6 +38,8 @@ export const StatsPage: React.FC = () => {
 
   const [range, setRange] = useState<StatsRange>('30d');
   const [posterOpen, setPosterOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [sessionSubjectFilter, setSessionSubjectFilter] = useState<string>('');
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editingNote, setEditingNote] = useState('');
 
@@ -44,9 +49,20 @@ export const StatsPage: React.FC = () => {
     staleTime: 20_000,
   });
 
+  const { data: subjectsData } = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => api.getSubjects(false),
+    staleTime: 60_000,
+  });
+
   const { data: sessionsData } = useQuery({
-    queryKey: ['sessions', 'recent'],
-    queryFn: () => api.getSessions({ limit: 20 }),
+    queryKey: ['sessions', 'recent', selectedDate, sessionSubjectFilter],
+    queryFn: () =>
+      api.getSessions({
+        date: selectedDate || undefined,
+        subjectId: sessionSubjectFilter || undefined,
+        limit: selectedDate ? 50 : 25,
+      }),
     staleTime: 20_000,
   });
 
@@ -213,10 +229,84 @@ export const StatsPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Weekly Insight Editorial Strip */}
+          {stats.weeklyInsight && (
+            <section className="rounded-2xl bg-[var(--bg-subtle)]/90 border border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0 mt-0.5">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-[var(--ink-secondary)]">
+                    近 7 日考研节律洞察
+                  </div>
+                  <p className="text-sm text-[var(--ink-primary)] mt-1 leading-relaxed">
+                    {stats.weeklyInsight.suggestion}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 sm:gap-5 shrink-0 font-mono-num text-xs border-t md:border-t-0 md:border-l border-[var(--border-hairline)] pt-3 md:pt-0 md:pl-5">
+                <div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">环比上周</div>
+                  <div
+                    className={`mt-0.5 font-medium inline-flex items-center gap-1 ${
+                      stats.weeklyInsight.weekDeltaMinutes >= 0
+                        ? 'text-[var(--sage)]'
+                        : 'text-[var(--ochre)]'
+                    }`}
+                  >
+                    {stats.weeklyInsight.weekDeltaMinutes >= 0 ? (
+                      <TrendingUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <TrendingDown className="w-3.5 h-3.5" />
+                    )}
+                    {stats.weeklyInsight.weekDeltaMinutes >= 0 ? '+' : '-'}
+                    {formatMinutesZh(Math.abs(stats.weeklyInsight.weekDeltaMinutes))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">日均专注</div>
+                  <div className="mt-0.5 font-medium text-[var(--ink-primary)]">
+                    {formatMinutesZh(stats.weeklyInsight.dailyAverageMinutes)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">7 日达标</div>
+                  <div className="mt-0.5 font-medium text-[var(--accent)]">
+                    {stats.weeklyInsight.goalHitDays7d} / 7 天
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* 16-Week Heatmap Card */}
           <section className="paper-card rounded-2xl p-5 sm:p-6">
-            <h2 className="font-serif-editorial text-lg font-medium mb-4">近 16 周专注热力图</h2>
-            <Heatmap days={stats.heatmap} isDark={isDark} />
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="font-serif-editorial text-lg font-medium">近 16 周专注热力图</h2>
+                <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                  点击任意日期格子，可在下方筛选查看当天的每一条专注足迹与复盘
+                </p>
+              </div>
+              {selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(null)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-mono-num font-medium"
+                >
+                  已筛选：{selectedDate}
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            <Heatmap
+              days={stats.heatmap}
+              isDark={isDark}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+            />
           </section>
 
           {/* Subject Breakdown + 14-Day Trend */}
@@ -390,7 +480,35 @@ export const StatsPage: React.FC = () => {
 
           {/* Recent Focus History & Reflections */}
           <section className="paper-card rounded-2xl p-5 sm:p-6">
-            <h2 className="font-serif-editorial text-lg font-medium mb-4">近期专注足迹与复盘</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="font-serif-editorial text-lg font-medium">
+                  {selectedDate ? `${selectedDate} 专注足迹` : '近期专注足迹与复盘'}
+                </h2>
+                {selectedDate && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(null)}
+                    className="text-xs text-[var(--accent)] hover:underline"
+                  >
+                    查看全部日期
+                  </button>
+                )}
+              </div>
+
+              <select
+                value={sessionSubjectFilter}
+                onChange={(e) => setSessionSubjectFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-xs text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
+              >
+                <option value="">全部科目</option>
+                {(subjectsData?.subjects ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             {!sessionsData?.sessions.length ? (
               <div className="py-8 text-center text-xs text-[var(--ink-muted)]">
                 还没有专注记录，去完成第一个番茄吧

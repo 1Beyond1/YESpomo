@@ -4,6 +4,8 @@ import { formatMinutesZh, type HeatmapDay } from '@yespomo/shared';
 export interface HeatmapProps {
   days: HeatmapDay[];
   isDark?: boolean;
+  selectedDate?: string | null;
+  onSelectDate?: (date: string | null) => void;
 }
 
 const LIGHT_CELL_COLORS: Record<0 | 1 | 2 | 3 | 4, string> = {
@@ -42,10 +44,19 @@ function parseIsoDateLocal(dateStr: string): Date {
   return new Date(y, (m || 1) - 1, d || 1);
 }
 
-export const Heatmap: React.FC<HeatmapProps> = ({ days, isDark = false }) => {
+export const Heatmap: React.FC<HeatmapProps> = ({
+  days,
+  isDark = false,
+  selectedDate,
+  onSelectDate,
+}) => {
   const [hovered, setHovered] = useState<HeatmapDay | null>(null);
-  const [pinned, setPinned] = useState<HeatmapDay | null>(null);
+  const [internalPinned, setInternalPinned] = useState<HeatmapDay | null>(null);
   const palette = isDark ? DARK_CELL_COLORS : LIGHT_CELL_COLORS;
+  const pinned =
+    selectedDate !== undefined
+      ? days.find((d) => d.date === selectedDate) ?? null
+      : internalPinned;
 
   const { columns, monthMarkers } = useMemo(() => {
     if (!days.length) {
@@ -182,9 +193,14 @@ export const Heatmap: React.FC<HeatmapProps> = ({ days, isDark = false }) => {
                         onFocus={() => setHovered(day)}
                         onMouseLeave={() => setHovered(null)}
                         onBlur={() => setHovered(null)}
-                        onClick={() =>
-                          setPinned((prev) => (prev?.date === day.date ? null : day))
-                        }
+                        onClick={() => {
+                          const nextDate = pinned?.date === day.date ? null : day.date;
+                          if (onSelectDate) {
+                            onSelectDate(nextDate);
+                          } else {
+                            setInternalPinned(nextDate ? day : null);
+                          }
+                        }}
                         aria-label={`${day.date}: 专注 ${formatMinutesZh(day.minutes)}，共 ${day.sessions} 次`}
                         className={`w-[14px] h-[14px] sm:w-[15px] sm:h-[15px] rounded-[3.5px] transition-transform duration-100 ${
                           isSelected ? 'scale-125 ring-1 ring-[var(--ink-primary)]/45 z-10' : ''

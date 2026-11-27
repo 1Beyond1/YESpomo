@@ -1,20 +1,24 @@
 import { useSyncExternalStore } from 'react';
-import type {
-  AuthResponse,
-  CompanionNoteItem,
-  CompanionOverviewResponse,
-  FocusSessionItem,
-  HealthResponse,
-  PresenceStatus,
-  SessionStatus,
-  StatsOverviewResponse,
-  SubjectItem,
-  TimerMode,
-  TimerPhase,
-  TodoItem,
-  TodoPriority,
-  UserProfile,
-  UserSettings,
+import {
+  formatLocalDate,
+  type AuthResponse,
+  type CheerKind,
+  type CompanionCheerItem,
+  type CompanionNoteItem,
+  type CompanionOverviewResponse,
+  type ExportedUserBackup,
+  type FocusSessionItem,
+  type HealthResponse,
+  type PresenceStatus,
+  type SessionStatus,
+  type StatsOverviewResponse,
+  type SubjectItem,
+  type TimerMode,
+  type TimerPhase,
+  type TodoItem,
+  type TodoPriority,
+  type UserProfile,
+  type UserSettings,
 } from '@yespomo/shared';
 import { useAuthStore } from '../store/useAuthStore';
 
@@ -133,10 +137,17 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getSubjects: (includeArchived = false) =>
-    request<{ subjects: SubjectItem[] }>(
-      `/api/subjects${includeArchived ? '?includeArchived=1' : ''}`
-    ),
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    request<{ ok: boolean }>('/api/auth/password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getSubjects: (includeArchived = false) => {
+    const qs = new URLSearchParams({ today: formatLocalDate() });
+    if (includeArchived) qs.set('includeArchived', '1');
+    return request<{ subjects: SubjectItem[] }>(`/api/subjects?${qs.toString()}`);
+  },
 
   createSubject: (payload: { name: string; color: string; weeklyGoalMinutes?: number }) =>
     request<{ subject: SubjectItem }>('/api/subjects', {
@@ -234,10 +245,18 @@ export const api = {
     }),
 
   getStatsOverview: (range: '7d' | '30d' | 'all' = '30d', todayDate?: string) => {
-    const qs = new URLSearchParams({ range });
-    if (todayDate) qs.set('today', todayDate);
+    const qs = new URLSearchParams({
+      range,
+      today: todayDate || formatLocalDate(),
+      tzOffset: String(new Date().getTimezoneOffset()),
+    });
     return request<StatsOverviewResponse>(`/api/stats/overview?${qs.toString()}`);
   },
+
+  exportBackup: () =>
+    request<ExportedUserBackup>(
+      `/api/stats/export?today=${encodeURIComponent(formatLocalDate())}`
+    ),
 
   sendHeartbeat: (payload: HeartbeatPayload) =>
     request<{ ok: boolean }>('/api/companion/heartbeat', {
@@ -275,6 +294,12 @@ export const api = {
   deleteCompanionNote: (id: string) =>
     request<{ ok: boolean }>(`/api/companion/notes/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+    }),
+
+  sendCheer: (payload: { toUserId: string; kind: CheerKind }) =>
+    request<{ cheer: CompanionCheerItem }>('/api/companion/cheers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 };
 

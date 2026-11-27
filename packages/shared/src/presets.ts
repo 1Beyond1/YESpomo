@@ -71,3 +71,17 @@ export const EXAM_PRESETS: { label: string; minutes: number; desc: string }[] = 
 ];
 
 export const MOOD_TAGS: string[] = ['加油打气', '温柔陪伴', '一起上岸', '注意休息', '今日夸夸'];
+
+export interface CheerPreset {
+  kind: 'tea' | 'lamp' | 'orange' | 'clap';
+  emoji: string;
+  shortLabel: string;
+  message: string;
+}
+
+export const CHEER_PRESETS: CheerPreset[] = [
+  { kind: 'tea', emoji: '☕', shortLabel: '递杯热茶', message: '给你递了一杯温热好茶，慢慢学不着急' },
+  { kind: 'lamp', emoji: '🕯️', shortLabel: '点亮台灯', message: '在另一边陪你点亮了一盏暖灯' },
+  { kind: 'orange', emoji: '🍊', shortLabel: '提醒休息', message: '番茄结束后记得远眺喝水、放松肩颈' },
+  { kind: 'clap', emoji: '✨', shortLabel: '隔空加油', message: '隔空轻拍加油，稳住节奏一定上岸' },
+];
