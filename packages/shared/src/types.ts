@@ -77,6 +77,7 @@ export interface HealthResponse {
   ok: boolean;
   version: string;
   inviteRequired: boolean;
+  demoEnabled: boolean;
 }
 
 export interface SubjectItem {

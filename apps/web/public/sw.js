@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'yespomo-shell-v2';
+const SHELL_CACHE = 'yespomo-shell-v3';
 const SHELL_URLS = [
   '/',
   '/index.html',
@@ -35,6 +35,26 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Immutable DIY wallpapers: cache-first so custom backgrounds work cleanly offline
+  if (url.pathname.startsWith('/api/wallpapers/')) {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            cache.put(request, response.clone()).catch(() => undefined);
+          }
+          return response;
+        } catch {
+          return new Response(null, { status: 404 });
+        }
+      })
+    );
+    return;
+  }
+
   // API requests: always network-first
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
@@ -63,7 +83,11 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() =>
+          caches
+            .match('/index.html')
+            .then((cached) => cached || new Response('Offline', { status: 503 }))
+        )
     );
     return;
   }

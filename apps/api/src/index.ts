@@ -75,11 +75,14 @@ export function createApp(options: CreateAppOptions = {}): CreatedApp {
     return c.json({ error: message }, status);
   });
 
+  const demoUserCheckStmt = db.prepare("SELECT 1 FROM users WHERE LOWER(username) = 'demo'");
+
   app.get('/api/health', (c) => {
     return c.json({
       ok: true,
-      version: '0.3.0',
+      version: '0.3.1',
       inviteRequired: Boolean(cfg.inviteCode),
+      demoEnabled: Boolean(cfg.seedDemo && demoUserCheckStmt.get()),
     });
   });
 
@@ -131,16 +134,45 @@ function isDirectExecution(): boolean {
 }
 
 if (isDirectExecution()) {
-  const { app, config } = createApp();
-  serve(
+  const { app, config, close } = createApp();
+  if (
+    config.nodeEnv === 'production' &&
+    (config.jwtSecret.length < 16 ||
+      config.jwtSecret.includes('replace-me') ||
+      config.jwtSecret.includes('change-me'))
+  ) {
+    console.warn(
+      '[YESpomo Security Warning] JWT_SECRET is using a weak/default placeholder in production. Please set a 32+ char random secret in .env!'
+    );
+  }
+
+  const server = serve(
     {
       fetch: app.fetch,
       port: config.port,
     },
     (info) => {
       console.log(
-        `YESpomo API listening on http://localhost:${info.port} (env=${config.nodeEnv}, db=${config.dbPath})`
+        `YESpomo API listening on http://localhost:${info.port} (env=${config.nodeEnv}, db=${config.dbPath}, seedDemo=${config.seedDemo})`
       );
     }
   );
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[YESpomo] Received ${signal}, closing server and SQLite WAL cleanly...`);
+    server.close(() => {
+      close();
+      process.exit(0);
+    });
+    setTimeout(() => {
+      close();
+      process.exit(0);
+    }, 5000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }

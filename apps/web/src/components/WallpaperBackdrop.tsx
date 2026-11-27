@@ -40,7 +40,7 @@ export const WallpaperBackdrop: React.FC<WallpaperBackdropProps> = ({
         <div
           className="absolute inset-0 bg-cover bg-center transition-all duration-300"
           style={{
-            backgroundImage: `url(${settings.backgroundUrl})`,
+            backgroundImage: `url("${settings.backgroundUrl}")`,
             filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
             transform: blurPx > 0 ? 'scale(1.06)' : 'scale(1)',
           }}

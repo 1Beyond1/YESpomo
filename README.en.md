@@ -13,7 +13,7 @@ Calm focus, steady progress. **YESpomo** is a self-hosted, minimalist editorial 
 
 Author & Maintainer: [1Beyond1](https://github.com/1Beyond1) · [Repository](https://github.com/1Beyond1/YESpomo) · [Changelog](CHANGELOG.md)
 
-**Current Version: v0.3.0** — Designed for desktop, tablet (standing desk clock), and mobile browsers with PWA home-screen support. Ships with a drift-free Web Worker timer engine, Pomodoro / Stopwatch / Full Exam modes with desktop keyboard shortcuts, cloud-synced DIY wallpapers & live component customizer (mechanical ring / editorial cover / retro flip clock, card materials, 6 muted accent palettes, and module toggles), zero-CDN Web Audio ambient mixer & warm chimes, exam countdown & inline subject/task management, weekly balance insights & interactive 16-week focus heatmap, high-DPI check-in poster exports, a private study companion room with quiet cheers & daily notes, full JSON backup export, and single-command Docker Compose + Caddy deployment.
+**Current Version: v0.3.1** — Designed for desktop, tablet (standing desk clock), and mobile browsers with PWA home-screen support. Ships with a drift-free Web Worker timer engine, Pomodoro / Stopwatch / Full Exam modes with desktop keyboard shortcuts, cloud-synced DIY wallpapers & live component customizer (mechanical ring / editorial cover / retro flip clock, card materials, 6 muted accent palettes, and module toggles), zero-CDN Web Audio ambient mixer & warm chimes, exam countdown & inline subject/task management, weekly balance insights & interactive 16-week focus heatmap, high-DPI check-in poster exports, a private study companion room with quiet cheers & daily notes, full JSON backup export, and single-command Docker Compose + Caddy deployment.
 
 ## Interface Preview
 
@@ -101,10 +101,13 @@ Key environment variables (see [.env.example](.env.example)):
 | --- | --- | --- |
 | `YESPOMO_DOMAIN` | `:80` | Domain for Caddy auto-HTTPS (defaults to HTTP port 80 if omitted) |
 | `PORT` | `3002` | Internal HTTP server port |
+| `TZ` | `Asia/Shanghai` | Container and server log timezone |
 | `NODE_ENV` | `development` | Runtime mode (`production` inside Docker) |
 | `JWT_SECRET` | dev fallback | Secret key for signing JWTs (**must be replaced with a ≥32-char random string in production**) |
 | `INVITE_CODE` | empty | Optional invite code required for new registrations; leave blank for open sign-up |
+| `SEED_DEMO` | local `true` / Docker `false` | Seed demo & companion accounts on empty DB boot (keep `false` on private VPS to hide the demo login button) |
 | `DB_PATH` | `./data/yespomo.db` | SQLite (WAL mode) database file path |
+| `WALLPAPER_DIR` | `<dbDir>/wallpapers` | Storage directory for cloud-synced DIY wallpapers (`/app/data/wallpapers` inside Docker volume) |
 | `CORS_ORIGIN` | `*` | Allowed CORS origin (keep `*` or specify your domain for single-origin hosting) |
 | `WEB_DIST_DIR` | auto-detected `apps/web/dist` | Directory of built SPA static assets served by the API in production |
 

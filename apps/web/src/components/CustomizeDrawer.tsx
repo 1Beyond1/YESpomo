@@ -37,9 +37,24 @@ export const CustomizeDrawer: React.FC<CustomizeDrawerProps> = ({ open, onClose 
   const [removingBg, setRemovingBg] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const debounceRef = useRef<number | null>(null);
+  const pendingPatchRef = useRef<Partial<UserSettings>>({});
+
+  const flushPendingPatch = () => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    const toSend = pendingPatchRef.current;
+    if (Object.keys(toSend).length === 0) return;
+    pendingPatchRef.current = {};
+    api.updateMe({ settings: toSend }).catch(() => undefined);
+  };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      flushPendingPatch();
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -47,19 +62,18 @@ export const CustomizeDrawer: React.FC<CustomizeDrawerProps> = ({ open, onClose 
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  useEffect(() => () => flushPendingPatch(), []);
+
   const applyAndSync = (partial: Partial<UserSettings>, immediate = false) => {
     patchSettings(partial);
-    if (debounceRef.current !== null) {
-      window.clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    const push = () => {
-      api.updateMe({ settings: partial }).catch(() => undefined);
-    };
+    pendingPatchRef.current = { ...pendingPatchRef.current, ...partial };
     if (immediate) {
-      push();
+      flushPendingPatch();
     } else {
-      debounceRef.current = window.setTimeout(push, 350);
+      if (debounceRef.current !== null) {
+        window.clearTimeout(debounceRef.current);
+      }
+      debounceRef.current = window.setTimeout(flushPendingPatch, 350);
     }
   };
 

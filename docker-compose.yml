@@ -8,9 +8,13 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3002
+      TZ: ${TZ:-Asia/Shanghai}
       JWT_SECRET: ${JWT_SECRET:-replace-me-with-32-char-random-secret}
       INVITE_CODE: ${INVITE_CODE:-}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
       DB_PATH: /app/data/yespomo.db
+      WALLPAPER_DIR: /app/data/wallpapers
       WEB_DIST_DIR: /app/web-dist
     volumes:
       - yespomo_data:/app/data

@@ -126,7 +126,7 @@ export const FocusPage: React.FC = () => {
   // Desktop keyboard shortcuts (Space: start/pause, F: fullscreen, M: white noise, 1-4: subjects, ?: help)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isFullscreen || pendingCompletion) return;
+      if (isFullscreen || pendingCompletion || customizeOpen) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -174,7 +174,7 @@ export const FocusPage: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isFullscreen, pendingCompletion, subjects, selectSubject, setFullscreen]);
+  }, [isFullscreen, pendingCompletion, customizeOpen, subjects, selectSubject, setFullscreen]);
 
   const currentSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubjectId) ?? null,

@@ -13,7 +13,7 @@
 
 作者与维护者：[1Beyond1](https://github.com/1Beyond1) · [公开仓库](https://github.com/1Beyond1/YESpomo) · [更新记录](CHANGELOG.md)
 
-**当前版本 v0.3.0**：面向电脑、平板（书桌常驻时钟）与手机三端浏览器及 PWA 使用，内置防后台休眠漂移的 Web Worker 精密计时引擎、番茄/正计时/考场模考三模式与桌面全键盘快捷键、多端云同步 DIY 自定义壁纸与组件外观工坊（机械表盘环 / 封面大数字 / 复古翻页钟、卡片材质、6 套莫兰迪主题色与模块自由开关）、零外部依赖 Web Audio 多轨白噪音与柔和提示音、考研倒计时与科目清单内联管理、16 周热力图联动复盘与周报平衡洞察、高清极简打卡海报导出、双人安静自习室与暖心轻互动，以及全量 JSON 数据备份与 Docker Compose + Caddy 单机部署。
+**当前版本 v0.3.1**：面向电脑、平板（书桌常驻时钟）与手机三端浏览器及 PWA 使用，内置防后台休眠漂移的 Web Worker 精密计时引擎、番茄/正计时/考场模考三模式与桌面全键盘快捷键、多端云同步 DIY 自定义壁纸与组件外观工坊（机械表盘环 / 封面大数字 / 复古翻页钟、卡片材质、6 套莫兰迪主题色与模块自由开关）、零外部依赖 Web Audio 多轨白噪音与柔和提示音、考研倒计时与科目清单内联管理、16 周热力图联动复盘与周报平衡洞察、高清极简打卡海报导出、双人安静自习室与暖心轻互动，以及全量 JSON 数据备份与 Docker Compose + Caddy 单机部署。
 
 ## 界面预览
 
@@ -101,10 +101,13 @@ docker compose up -d --build
 | --- | --- | --- |
 | `YESPOMO_DOMAIN` | `:80` | Caddy 绑定域名（填已解析域名自动签发 HTTPS，留空默认 HTTP 80） |
 | `PORT` | `3002` | 后端服务监听端口 |
+| `TZ` | `Asia/Shanghai` | 容器与服务端日志时区 |
 | `NODE_ENV` | `development` | 运行环境（容器内固定为 `production`） |
 | `JWT_SECRET` | 开发占位值 | JWT 签名密钥（**生产环境务必替换为 ≥32 位强随机字符串**） |
 | `INVITE_CODE` | 空 | 可选注册邀请码；留空开放注册，设置后新用户注册须校验 |
+| `SEED_DEMO` | 本地 `true` / Docker `false` | 空库首次启动是否注入 `demo` 体验账号（私人 VPS 保持 `false` 即可自动隐藏演示登录入口） |
 | `DB_PATH` | `./data/yespomo.db` | SQLite（WAL 模式）数据库文件路径 |
+| `WALLPAPER_DIR` | `<DB目录>/wallpapers` | 云同步 DIY 壁纸存储目录（Docker 内默认位于 `/app/data/wallpapers` 持久化卷） |
 | `CORS_ORIGIN` | `*` | 跨域允许来源（生产单域名同源托管保持默认或设为具体域名） |
 | `WEB_DIST_DIR` | 自动探测 `apps/web/dist` | 前端构建产物目录（存在时由后端直接托管 SPA） |
 

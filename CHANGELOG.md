@@ -1,5 +1,14 @@
 # 更新记录
 
+## v0.3.1 — 2026-11-27
+
+### 生产部署加固与细节修复
+
+- **生产部署与容器健壮性**：新增 `.dockerignore` 精简镜像构建上下文；`Dockerfile` 预建 `/app/data/wallpapers` 目录并新增内置 `HEALTHCHECK`；`docker-compose.yml` 与 `.env.example` 新增 `TZ`、`SEED_DEMO`（默认 `false`）与 `WALLPAPER_DIR` 环境变量；后端新增 `SIGTERM` / `SIGINT` 优雅关闭逻辑（干净落盘 SQLite WAL）与弱 `JWT_SECRET` 启动安全提示。
+- **体验账号按需开关**：`/api/health` 新增 `demoEnabled` 字段，私人 VPS 将 `SEED_DEMO=false` 时，登录页自动隐藏「一键体验 demo」入口，界面更纯净私密。
+- **壁纸离线与边缘缓存**：`Caddyfile` 新增 `/api/wallpapers/*` 不可变长缓存规则；PWA Service Worker（`yespomo-shell-v3`）新增壁纸 Cache-First 离线缓存与离线回退保护。
+- **前端定制细节修复**：修复外观定制抽屉内连续拖动多个滑块或立即关闭抽屉时防抖合并丢参的问题；修复退出登录后 `/auth` 页面残留自定义强调色/磨砂属性的问题；打开定制抽屉时自动屏蔽专注页全局快捷键防误触。
+
 ## v0.3.0 — 2026-11-27
 
 ### 新增功能

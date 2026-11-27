@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { ArrowRight, Sparkles, Sun, Moon, KeyRound } from 'lucide-react';
-import { getDefaultKaoyanExam } from '@yespomo/shared';
+import { DEFAULT_USER_SETTINGS, getDefaultKaoyanExam } from '@yespomo/shared';
 import { BrandMark } from '../components/BrandMark';
 import { api, ApiError } from '../lib/api';
+import { applyAppearanceToDom } from '../lib/appearance';
 import { useTheme } from '../lib/theme';
 import { useAuthStore } from '../store/useAuthStore';
 import { toast } from '../store/useToastStore';
@@ -36,6 +37,11 @@ export const AuthPage: React.FC = () => {
     staleTime: 300_000,
     retry: false,
   });
+
+  // Reset any previous user's custom accent / frosted card attributes cleanly on /auth
+  useEffect(() => {
+    applyAppearanceToDom(DEFAULT_USER_SETTINGS, isDark);
+  }, [isDark]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -322,20 +328,22 @@ export const AuthPage: React.FC = () => {
               </button>
             </form>
 
-            {/* Quick Demo Account Entry */}
-            <div className="mt-5 pt-5 border-t border-[var(--border-hairline)] flex items-center justify-between gap-3">
-              <div className="text-xs text-[var(--ink-muted)]">
-                想先逛逛？内置考研演示数据
+            {/* Quick Demo Account Entry (shown only when backend enables demo seed) */}
+            {health?.demoEnabled && (
+              <div className="mt-5 pt-5 border-t border-[var(--border-hairline)] flex items-center justify-between gap-3">
+                <div className="text-xs text-[var(--ink-muted)]">
+                  想先逛逛？内置考研演示数据
+                </div>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleDemoLogin()}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--ink-primary)] transition-colors shrink-0"
+                >
+                  一键体验 demo
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleDemoLogin()}
-                className="px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] text-xs font-medium text-[var(--ink-primary)] transition-colors shrink-0"
-              >
-                一键体验 demo
-              </button>
-            </div>
+            )}
           </div>
 
           <p className="text-center text-[11.5px] text-[var(--ink-muted)] mt-6">

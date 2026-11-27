@@ -97,8 +97,9 @@ describe('YESpomo API Integration Tests', () => {
       assert.equal(health.status, 200);
       assert.deepEqual(health.data, {
         ok: true,
-        version: '0.3.0',
+        version: '0.3.1',
         inviteRequired: false,
+        demoEnabled: false,
       });
 
       const notFound = await jsonReq<{ error: string }>(open.app, 'GET', '/api/unknown-route');
@@ -856,6 +857,10 @@ describe('YESpomo API Integration Tests', () => {
       // Calling seedDemoData again should be a no-op
       seedDemoData(ctx.db, true);
 
+      const demoHealth = await jsonReq<HealthResponse>(ctx.app, 'GET', '/api/health');
+      assert.equal(demoHealth.status, 200);
+      assert.equal(demoHealth.data.demoEnabled, true);
+
       const loginRes = await jsonReq<AuthResponse>(ctx.app, 'POST', '/api/auth/login', {
         identifier: 'demo',
         password: 'yespomo123',
@@ -1000,7 +1005,7 @@ describe('YESpomo API Integration Tests', () => {
         userA.token
       );
       assert.equal(backupRes.status, 200);
-      assert.equal(backupRes.data.appVersion, '0.3.0');
+      assert.equal(backupRes.data.appVersion, '0.3.1');
       assert.equal(backupRes.data.subjects.length, 4);
       assert.equal(backupRes.data.todos.length, 1);
       assert.equal(backupRes.data.sessions.length, 1);
